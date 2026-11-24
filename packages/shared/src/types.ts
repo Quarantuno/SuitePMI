@@ -1,3 +1,4 @@
+import type { RuoloAzienda } from './team';
 import type { IsoDate } from './date';
 import type { PeriodoInteressi } from './interessi-mora';
 
@@ -5,6 +6,8 @@ import type { PeriodoInteressi } from './interessi-mora';
 
 export interface AuthResponse {
   token: string;
+  ruolo: RuoloAzienda;
+  aziendeDisponibili: { id: string; ragioneSociale: string }[];
   utente: { id: string; email: string; nome: string };
   azienda: { id: string; ragioneSociale: string; partitaIva: string };
 }

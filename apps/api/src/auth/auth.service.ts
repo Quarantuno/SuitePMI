@@ -1,13 +1,14 @@
-import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hash, verify } from '@node-rs/argon2';
-import type { AuthResponse, LoginInput, RegisterInput } from '@suite/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import type { AccettaInvitoInput, AuthResponse, LoginInput, RegisterInput, RuoloAzienda } from '@suite/shared';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { JwtPayload, SessionUser } from '../common/auth';
 import { pgErrorCode, UNIQUE_VIOLATION } from '../common/pg-errors';
 import { DbService } from '../db/db.service';
-import { aziende, membri, utenti } from '../db/schema';
+import { aziende, invitiTeam, membri, utenti } from '../db/schema';
+import { hashInvito } from './invito';
 
 @Injectable()
 export class AuthService {
@@ -35,7 +36,7 @@ export class AuthService {
         await tx.insert(membri).values({ aziendaId: azienda!.id, utenteId: utente!.id, ruolo: 'titolare' });
         return { utente: utente!, azienda: azienda! };
       });
-      return this.session(utente, azienda);
+      return this.session(utente, azienda, 'titolare');
     } catch (err) {
       if (pgErrorCode(err) === UNIQUE_VIOLATION) {
         throw new ConflictException('Email già registrata');
@@ -53,7 +54,7 @@ export class AuthService {
     if (!utente || !ok) throw new UnauthorizedException('Email o password errate');
 
     const [membro] = await this.dbs.db
-      .select({ azienda: aziende })
+      .select({ azienda: aziende, ruolo: membri.ruolo })
       .from(membri)
       .innerJoin(aziende, eq(aziende.id, membri.aziendaId))
       .where(eq(membri.utenteId, utente.id))
@@ -61,32 +62,89 @@ export class AuthService {
       .limit(1);
     if (!membro) throw new UnauthorizedException("L'utente non appartiene a nessuna azienda");
 
-    return this.session(utente, membro.azienda);
+    return this.session(utente, membro.azienda, membro.ruolo);
   }
 
   async me(user: SessionUser): Promise<Omit<AuthResponse, 'token'>> {
     const [row] = await this.dbs.db
-      .select({ utente: utenti, azienda: aziende })
+      .select({ utente: utenti, azienda: aziende, ruolo: membri.ruolo })
       .from(membri)
       .innerJoin(utenti, eq(utenti.id, membri.utenteId))
       .innerJoin(aziende, eq(aziende.id, membri.aziendaId))
       .where(and(eq(membri.utenteId, user.utenteId), eq(membri.aziendaId, user.aziendaId)));
     if (!row) throw new NotFoundException();
-    return {
-      utente: { id: row.utente.id, email: row.utente.email, nome: row.utente.nome },
-      azienda: { id: row.azienda.id, ragioneSociale: row.azienda.ragioneSociale, partitaIva: row.azienda.partitaIva },
-    };
+    return this.datiSessione(row.utente, row.azienda, row.ruolo);
+  }
+
+  async cambiaAzienda(user: SessionUser, aziendaId: string): Promise<AuthResponse> {
+    const [row] = await this.dbs.db.select({ utente: utenti, azienda: aziende, ruolo: membri.ruolo }).from(membri)
+      .innerJoin(utenti, eq(utenti.id, membri.utenteId))
+      .innerJoin(aziende, eq(aziende.id, membri.aziendaId))
+      .where(and(eq(membri.utenteId, user.utenteId), eq(membri.aziendaId, aziendaId)));
+    if (!row) throw new NotFoundException('Azienda non trovata');
+    return this.session(row.utente, row.azienda, row.ruolo);
+  }
+
+  async accettaInvito(input: AccettaInvitoInput): Promise<AuthResponse> {
+    const codiceHash = hashInvito(input.codice);
+    try {
+      const dati = await this.dbs.db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.invito_hash', ${codiceHash}, true)`);
+        const invitoValido = and(eq(invitiTeam.codiceHash, codiceHash), eq(invitiTeam.email, input.email),
+          gt(invitiTeam.scadeIl, sql`clock_timestamp()`));
+        const [invito] = await tx.select({ aziendaId: invitiTeam.aziendaId }).from(invitiTeam).where(invitoValido);
+        if (!invito) throw new NotFoundException('Invito non valido, scaduto o già utilizzato');
+
+        let [utente] = await tx.select().from(utenti).where(eq(utenti.email, input.email));
+        if (utente && !(await verify(utente.passwordHash, input.password))) {
+          throw new BadRequestException('Usa la password dell’account già associato a questa email');
+        }
+        if (!utente && (!input.nome || input.password.length < 10)) {
+          throw new BadRequestException('Per creare un account inserisci nome e una password di almeno 10 caratteri');
+        }
+        const nuovaPasswordHash = utente ? undefined : await hash(input.password);
+
+        const [azienda] = await tx.select().from(aziende).where(eq(aziende.id, invito.aziendaId)).for('update');
+        if (!azienda) throw new NotFoundException('Invito non valido, scaduto o già utilizzato');
+        const [riscattato] = await tx.delete(invitiTeam).where(invitoValido).returning({ ruolo: invitiTeam.ruolo });
+        if (!riscattato) throw new NotFoundException('Invito non valido, scaduto o già utilizzato');
+
+        if (!utente) {
+          [utente] = await tx.insert(utenti).values({ email: input.email, nome: input.nome!, passwordHash: nuovaPasswordHash! }).returning();
+        }
+        const utenteId = utente!.id;
+        await tx.insert(membri).values({ aziendaId: azienda.id, utenteId, ruolo: riscattato.ruolo }).onConflictDoNothing();
+        const [membro] = await tx.select({ ruolo: membri.ruolo }).from(membri)
+          .where(and(eq(membri.aziendaId, azienda.id), eq(membri.utenteId, utenteId)));
+        return { utente: utente!, azienda, ruolo: membro!.ruolo };
+      });
+      return this.session(dati.utente, dati.azienda, dati.ruolo);
+    } catch (err) {
+      if (pgErrorCode(err) === UNIQUE_VIOLATION) throw new ConflictException('Email già registrata. Accetta l’invito con il tuo account.');
+      throw err;
+    }
   }
 
   private async session(
     utente: typeof utenti.$inferSelect,
     azienda: typeof aziende.$inferSelect,
+    ruolo: RuoloAzienda,
   ): Promise<AuthResponse> {
     const payload: JwtPayload = { sub: utente.id, aid: azienda.id };
+    return { token: await this.jwt.signAsync(payload), ...(await this.datiSessione(utente, azienda, ruolo)) };
+  }
+
+  private async datiSessione(
+    utente: typeof utenti.$inferSelect, azienda: typeof aziende.$inferSelect, ruolo: RuoloAzienda,
+  ): Promise<Omit<AuthResponse, 'token'>> {
+    const aziendeDisponibili = await this.dbs.db.select({ id: aziende.id, ragioneSociale: aziende.ragioneSociale })
+      .from(membri).innerJoin(aziende, eq(aziende.id, membri.aziendaId))
+      .where(eq(membri.utenteId, utente.id)).orderBy(asc(aziende.ragioneSociale), asc(aziende.id));
     return {
-      token: await this.jwt.signAsync(payload),
       utente: { id: utente.id, email: utente.email, nome: utente.nome },
       azienda: { id: azienda.id, ragioneSociale: azienda.ragioneSociale, partitaIva: azienda.partitaIva },
+      ruolo,
+      aziendeDisponibili,
     };
   }
 }

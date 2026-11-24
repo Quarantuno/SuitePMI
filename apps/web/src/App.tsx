@@ -1,5 +1,8 @@
+import { useMutation } from '@tanstack/react-query';
+import { nomiRuolo, puoAccedere, type AuthResponse, type Permesso } from '@suite/shared';
 import { useRef, useState } from 'react';
-import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import { api } from './api';
 import { useAuth } from './auth';
 import { Cassa } from './pages/Cassa';
 import { Clienti } from './pages/Clienti';
@@ -18,35 +21,46 @@ import { NuovoSollecito } from './pages/NuovoSollecito';
 import { SollecitoDettaglio } from './pages/SollecitoDettaglio';
 import { Solleciti } from './pages/Solleciti';
 import { Accesso } from './pages/Accesso';
-import { Button } from './ui';
+import { AccettaInvito } from './pages/AccettaInvito';
+import { Team } from './pages/Team';
+import { Button, ErrorBox } from './ui';
 
-const sezioni = [
+const sezioni: { titolo: string; voci: { to: string; nome: string; permesso: Permesso; end?: boolean }[] }[] = [
   {
     titolo: 'Finanza',
     voci: [
-      { to: '/', nome: 'Crediti scaduti', end: true },
-      { to: '/fatture', nome: 'Fatture' },
-      { to: '/solleciti', nome: 'Solleciti' },
-      { to: '/cassa', nome: 'Cassa' },
+      { to: '/', permesso: 'finanza', nome: 'Crediti scaduti', end: true },
+      { to: '/fatture', permesso: 'finanza', nome: 'Fatture' },
+      { to: '/solleciti', permesso: 'finanza', nome: 'Solleciti' },
+      { to: '/cassa', permesso: 'finanza', nome: 'Cassa' },
     ],
   },
   {
     titolo: 'Operatività',
     voci: [
-      { to: '/preventivi', nome: 'Preventivi' },
-      { to: '/commesse', nome: 'Commesse' },
-      { to: '/personale', nome: 'Personale' },
-      { to: '/clienti', nome: 'Clienti e fornitori' },
+      { to: '/preventivi', permesso: 'commerciale', nome: 'Preventivi' },
+      { to: '/commesse', permesso: 'commerciale', nome: 'Commesse' },
+      { to: '/personale', permesso: 'personale', nome: 'Personale' },
+      { to: '/clienti', permesso: 'controparti', nome: 'Clienti e fornitori' },
     ],
   },
 ];
 
 function Layout() {
-  const { sessione, esci } = useAuth();
+  const { sessione, entra, esci } = useAuth();
+  const navigate = useNavigate();
+  const cambiaAzienda = useMutation({
+    mutationFn: (aziendaId: string) => api<AuthResponse>('/auth/azienda', { body: { aziendaId } }),
+    onSuccess: (r) => {
+      entra(r);
+      navigate('/', { replace: true });
+    },
+  });
   const [menuAperto, setMenuAperto] = useState(false);
   const pulsanteMenu = useRef<HTMLButtonElement>(null);
   const contenuto = useRef<HTMLElement>(null);
   const azienda = sessione?.azienda.ragioneSociale ?? '';
+  const puo = (permesso: Permesso) => !!sessione && puoAccedere(sessione.ruolo, permesso);
 
   function naviga() {
     if (menuAperto) contenuto.current?.focus();
@@ -77,23 +91,36 @@ function Layout() {
             <span className="workspace-iniziale" aria-hidden>{azienda.slice(0, 1).toLocaleUpperCase('it')}</span>
             <span className="workspace-nome">{azienda}</span>
           </div>
+          {sessione && sessione.aziendeDisponibili.length > 1 && (
+            <select className="workspace-select" aria-label="Azienda attiva" value={sessione.azienda.id}
+              disabled={cambiaAzienda.isPending} onChange={(e) => cambiaAzienda.mutate(e.currentTarget.value)}>
+              {sessione.aziendeDisponibili.map((a) => <option key={a.id} value={a.id}>{a.ragioneSociale}</option>)}
+            </select>
+          )}
+          <ErrorBox error={cambiaAzienda.error} />
           <nav aria-label="Navigazione principale">
-            {sezioni.map(({ titolo, voci }) => (
-              <div className="nav-group" key={titolo}>
-                <div className="nav-caption">{titolo}</div>
-                {voci.map(({ to, nome, end }) => (
-                  <NavLink key={to} to={to} end={end} onClick={naviga}>{nome}</NavLink>
-                ))}
+            {sezioni.map(({ titolo, voci }) => {
+              const visibili = voci.filter(({ permesso }) => puo(permesso));
+              return visibili.length > 0 && (
+                <div className="nav-group" key={titolo}>
+                  <div className="nav-caption">{titolo}</div>
+                  {visibili.map(({ to, nome, end }) => (
+                    <NavLink key={to} to={to} end={end} onClick={naviga}>{nome}</NavLink>
+                  ))}
+                </div>
+              );
+            })}
+            {(puo('team') || puo('impostazioni')) && (
+              <div className="nav-group nav-group-impostazioni">
+                {puo('team') && <NavLink to="/team" onClick={naviga}>Team</NavLink>}
+                {puo('impostazioni') && <NavLink to="/impostazioni" onClick={naviga}>Impostazioni</NavLink>}
               </div>
-            ))}
-            <div className="nav-group nav-group-impostazioni">
-              <NavLink to="/impostazioni" onClick={naviga}>Impostazioni</NavLink>
-            </div>
+            )}
           </nav>
           <div className="sidebar-foot">
             <div className="sidebar-utente">
               <strong>{sessione?.utente.nome}</strong>
-              <span>{sessione?.utente.email}</span>
+              <span>{sessione && nomiRuolo[sessione.ruolo]}</span>
             </div>
             <Button variant="ghost" onClick={esci}>Esci</Button>
           </div>
@@ -106,6 +133,18 @@ function Layout() {
   );
 }
 
+function Area({ permesso }: { permesso: Permesso }) {
+  const { sessione } = useAuth();
+  return sessione && puoAccedere(sessione.ruolo, permesso) ? <Outlet /> : <Navigate to="/" replace />;
+}
+
+function Inizio({ ruolo }: { ruolo: AuthResponse['ruolo'] }) {
+  if (puoAccedere(ruolo, 'finanza')) return <Crediti />;
+  if (puoAccedere(ruolo, 'personale')) return <Navigate to="/personale" replace />;
+  if (puoAccedere(ruolo, 'commerciale')) return <Navigate to="/preventivi" replace />;
+  return <Navigate to="/team" replace />;
+}
+
 export function App() {
   const { sessione, caricamento } = useAuth();
   if (caricamento) return <div className="loading">Caricamento…</div>;
@@ -113,6 +152,7 @@ export function App() {
   if (!sessione) {
     return (
       <Routes>
+        <Route path="/invito" element={<AccettaInvito />} />
         <Route path="/accedi" element={<Accesso modo="login" />} />
         <Route path="/registrati" element={<Accesso modo="registrazione" />} />
         <Route path="*" element={<Navigate to="/accedi" replace />} />
@@ -122,27 +162,43 @@ export function App() {
 
   return (
     <Routes>
+      <Route path="/invito" element={<AccettaInvito />} />
+      <Route path="/registrati" element={<Navigate to={puoAccedere(sessione.ruolo, 'gestioneTeam') ? '/team' : '/'} replace />} />
+      <Route path="/accedi" element={<Navigate to="/" replace />} />
       <Route element={<Layout />}>
-        <Route index element={<Crediti />} />
-        <Route path="preventivi" element={<Preventivi />} />
-        <Route path="preventivi/nuovo" element={<ModificaPreventivo />} />
-        <Route path="preventivi/:id" element={<PreventivoDettaglio />} />
-        <Route path="preventivi/:id/modifica" element={<ModificaPreventivo />} />
-        <Route path="personale" element={<Personale />} />
-        <Route path="personale/presenze" element={<Presenze />} />
-        <Route path="personale/paghe" element={<Paghe />} />
-        <Route path="personale/assenze" element={<Assenze />} />
-        <Route path="personale/:id/contratti" element={<ContrattiLavoro />} />
-        <Route path="commesse" element={<Commesse />} />
-        <Route path="commesse/:id" element={<CommessaDettaglio />} />
-        <Route path="commesse/:id/contratti" element={<ContrattiCommessa />} />
-        <Route path="fatture" element={<Fatture />} />
-        <Route path="cassa" element={<Cassa />} />
-        <Route path="clienti" element={<Clienti />} />
-        <Route path="solleciti" element={<Solleciti />} />
-        <Route path="solleciti/nuovo" element={<NuovoSollecito />} />
-        <Route path="solleciti/:id" element={<SollecitoDettaglio />} />
-        <Route path="impostazioni" element={<Impostazioni />} />
+        <Route index element={<Inizio ruolo={sessione.ruolo} />} />
+        <Route element={<Area permesso="commerciale" />}>
+          <Route path="preventivi" element={<Preventivi />} />
+          <Route path="preventivi/nuovo" element={<ModificaPreventivo />} />
+          <Route path="preventivi/:id" element={<PreventivoDettaglio />} />
+          <Route path="preventivi/:id/modifica" element={<ModificaPreventivo />} />
+          <Route path="commesse" element={<Commesse />} />
+          <Route path="commesse/:id" element={<CommessaDettaglio />} />
+          <Route path="commesse/:id/contratti" element={<ContrattiCommessa />} />
+        </Route>
+        <Route element={<Area permesso="personale" />}>
+          <Route path="personale" element={<Personale />} />
+          <Route path="personale/presenze" element={<Presenze />} />
+          <Route path="personale/paghe" element={<Paghe />} />
+          <Route path="personale/assenze" element={<Assenze />} />
+          <Route path="personale/:id/contratti" element={<ContrattiLavoro />} />
+        </Route>
+        <Route element={<Area permesso="finanza" />}>
+          <Route path="fatture" element={<Fatture />} />
+          <Route path="cassa" element={<Cassa />} />
+          <Route path="solleciti" element={<Solleciti />} />
+          <Route path="solleciti/nuovo" element={<NuovoSollecito />} />
+          <Route path="solleciti/:id" element={<SollecitoDettaglio />} />
+        </Route>
+        <Route element={<Area permesso="controparti" />}>
+          <Route path="clienti" element={<Clienti />} />
+        </Route>
+        <Route element={<Area permesso="team" />}>
+          <Route path="team" element={<Team key={sessione.azienda.id} />} />
+        </Route>
+        <Route element={<Area permesso="impostazioni" />}>
+          <Route path="impostazioni" element={<Impostazioni />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

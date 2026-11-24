@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Controparte } from '@suite/shared';
+import { puoAccedere, type Controparte } from '@suite/shared';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
+import { useAuth } from '../auth';
 import { Button, Empty, ErrorBox, Field, fieldError, PageHeader, Select, Tabella } from '../ui';
 
 const vuoto = { tipo: 'cliente', denominazione: '', partitaIva: '', email: '', pec: '', telefono: '' };
@@ -14,6 +15,8 @@ function pulisci(form: typeof vuoto) {
 const etichettaTipo = { cliente: 'Cliente', fornitore: 'Fornitore', entrambi: 'Cliente e fornitore' } as const;
 
 export function Clienti() {
+  const { sessione } = useAuth();
+  const gestioneSolleciti = !!sessione && puoAccedere(sessione.ruolo, 'finanza');
   const qc = useQueryClient();
   const [cerca, setCerca] = useState('');
   const [form, setForm] = useState(vuoto);
@@ -105,7 +108,7 @@ export function Clienti() {
                 <th>Tipo</th>
                 <th>Partita IVA</th>
                 <th>Contatti</th>
-                <th>Solleciti automatici</th>
+                {gestioneSolleciti && <th>Solleciti automatici</th>}
               </tr>
             </thead>
             <tbody>
@@ -122,7 +125,7 @@ export function Clienti() {
                     {c.email && <div>{c.email}</div>}
                     {c.telefono && <div>{c.telefono}</div>}
                   </td>
-                  <td>
+                  {gestioneSolleciti && <td>
                     {c.tipo !== 'fornitore' && (
                       <label className="inline-field checkbox">
                         <input
@@ -134,7 +137,7 @@ export function Clienti() {
                         {c.sollecitiAutomatici ? 'Sì' : 'Escluso'}
                       </label>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>

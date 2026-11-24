@@ -1,8 +1,9 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { SollecitiAutoService } from './solleciti-auto.service';
 
 @Controller('solleciti/automatici')
+@Accesso('finanza')
 export class SollecitiAutoController {
   constructor(private readonly auto: SollecitiAutoService) {}
 

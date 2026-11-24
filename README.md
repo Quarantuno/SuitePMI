@@ -6,7 +6,7 @@ Importa le fatture elettroniche, segui incassi e cassa, trasforma i preventivi
 accettati in commesse e controlla la marginalità. Gestisci l’organico, registra
 presenze e assenze e prepara il riepilogo mensile per le paghe.
 
-[Avvio rapido](#avvio-rapido) · [Guida ai moduli](#guida-ai-moduli) · [Sviluppo](#sviluppo) · [API](#api) · [Sito di documentazione](https://quarantuno.github.io/SuitePMI/)
+[Avvio rapido](#avvio-rapido) · [Configurare il team](#configurare-il-team) · [Guida ai moduli](#guida-ai-moduli) · [Sviluppo](#sviluppo) · [API](#api) · [Sito di documentazione](https://quarantuno.github.io/SuitePMI/)
 
 ## Cosa puoi fare
 
@@ -18,6 +18,7 @@ presenze e assenze e prepara il riepilogo mensile per le paghe.
 | **Preventivi** | Bozze, voci e IVA, esportazione PDF e conversione in commessa. |
 | **Commesse** | Budget, fatture collegate, rendiconto ore e spese, margine e bozze di contratto. |
 | **Personale** | Anagrafica, ingressi e uscite, ferie e permessi, registro presenze, bozze di contratto di lavoro, preparazione paghe. |
+| **Team** | Configurazione iniziale, link di invito, assegnazione dei ruoli e cambio azienda. |
 
 ## Avvio rapido
 
@@ -62,6 +63,33 @@ pnpm dev
 ```
 
 Per fermare anche PostgreSQL e Mailpit, usa `pnpm db:down`.
+
+## Configurare il team
+
+Dopo la registrazione dell’azienda, il titolare arriva nella pagina **Team**.
+Titolare e amministratori possono indicare l’email di un collega, scegliere
+un ruolo e generare un link da condividere direttamente con il destinatario.
+Il link è utilizzabile una volta, scade dopo 7 giorni e può essere revocato
+dalla lista **Inviti in attesa**. Un nuovo invito alla stessa email
+sostituisce quello precedente.
+
+| Ruolo | Accessi |
+| --- | --- |
+| **Titolare / Amministratore** | Tutte le aree, gestione del team e impostazioni aziendali. |
+| **HR** | Personale, ferie e permessi, presenze, contratti di lavoro e preparazione paghe. |
+| **Sales** | Clienti e fornitori, preventivi, commesse e contratti commerciali. Le commesse includono i relativi importi e le fatture collegate. |
+| **IT** | Rubrica degli account aziendali in sola lettura. |
+| **Amministrazione** | Clienti e fornitori, fatture, incassi, solleciti e cassa. |
+
+Chi riceve l’invito usa l’email a cui è destinato. Può scegliere una password
+per creare un account oppure usare quella dell’account SuitePMI esistente. Chi
+appartiene a più aziende può cambiare azienda dal menu laterale.
+
+Da **Team** puoi spostare un membro operativo in un altro ruolo o revocargli
+l’accesso. La modifica vale anche per le sessioni già avviate. Gli account
+esistenti con ruolo **Membro** mantengono Finanza e Operatività commerciale
+finché un amministratore non assegna loro un nuovo ruolo. Le impostazioni
+aziendali sono riservate a titolare e amministratori.
 
 ## Guida ai moduli
 
@@ -205,8 +233,8 @@ bozze con il tuo testo. Il PDF riporta azienda, cliente, commessa e la dicitura
 
 ### Personale
 
-Titolari e amministratori possono creare e aggiornare le schede dalla pagina
-**Personale**. Usa la ricerca per nome, mansione o email di lavoro e filtra
+Titolari, amministratori e HR possono creare e aggiornare le schede dalla
+pagina **Personale**. Usa la ricerca per nome, mansione o email di lavoro e filtra
 l’elenco per stato. Lo stato deriva dalle date di ingresso e uscita. La persona
 risulta attiva fino all’ultimo giorno di lavoro compreso.
 
@@ -347,7 +375,13 @@ Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header `Autho
 | GET | `/health` | Verifica che l’API risponda. Endpoint pubblico. |
 | POST | `/auth/register` | Crea utente + azienda, restituisce il token |
 | POST | `/auth/login` | Login |
-| GET | `/auth/me` | Utente e azienda correnti |
+| GET | `/auth/me` | Utente, ruolo, azienda corrente e aziende accessibili |
+| POST | `/auth/invito` | Accetta un invito monouso con codice, email e credenziali |
+| POST | `/auth/azienda` | Cambia azienda attiva e rilascia il token per quella selezionata |
+| GET | `/team/membri` | Rubrica del team per titolari, amministratori e IT |
+| PATCH/DELETE | `/team/membri/:id` | Cambia il ruolo operativo o revoca l’accesso |
+| GET/POST | `/team/inviti` | Elenca gli inviti attivi o genera un codice monouso |
+| DELETE | `/team/inviti/:id` | Revoca un invito |
 | GET/POST | `/controparti` | Elenco (`?q=`, `?tipo=`) e creazione |
 | GET/PATCH/DELETE | `/controparti/:id` | Dettaglio, modifica, eliminazione |
 | GET/POST | `/fatture` | Elenco (`?direzione=attiva\|passiva`) e fattura manuale |
@@ -393,7 +427,7 @@ Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header `Autho
 | GET | `/personale/paghe/riepilogo?mese=AAAA-MM` | Riepiloga presenze e assenze per chi è in organico nel mese |
 | GET | `/personale/paghe/:id/pdf` | Scarica il prospetto interno in PDF |
 
-Le rotte `/personale` sono riservate a titolari e amministratori
+Le rotte `/personale` sono riservate a titolari, amministratori e HR
 dell’azienda. Gli schemi di [presenze](packages/shared/src/personale.ts) e
 [paghe](packages/shared/src/paghe.ts) definiscono i campi delle richieste.
 Gli export CSV dei moduli Operatività vengono generati nel browser a partire
@@ -404,4 +438,4 @@ dai dati delle API.
 - Caselle PEC e SMTP configurabili per più aziende, con ricevute di accettazione e consegna.
 - Pratica per il decreto ingiuntivo da passare all'avvocato (fatture, solleciti, ricevute PEC).
 - Collegamento a un intermediario SdI (A-Cube o Openapi) per ricevere le fatture in automatico.
-- Token in cookie httpOnly con refresh, inviti di altri utenti, più aziende per utente.
+- Token in cookie httpOnly con refresh.

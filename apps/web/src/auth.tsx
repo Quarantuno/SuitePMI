@@ -23,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryFn: () => api<Sessione>('/auth/me'),
     enabled: !!token,
     retry: false,
+    refetchOnWindowFocus: 'always',
   });
 
   const esci = useCallback(() => {
@@ -39,9 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const entra = useCallback(
     (r: AuthResponse) => {
-      setToken(r.token);
-      qc.setQueryData(['me', r.token], { utente: r.utente, azienda: r.azienda });
-      setTok(r.token);
+      const { token: nuovoToken, ...dati } = r;
+      qc.clear();
+      qc.setQueryData(['me', nuovoToken], dati);
+      setToken(nuovoToken);
+      setTok(nuovoToken);
     },
     [qc],
   );

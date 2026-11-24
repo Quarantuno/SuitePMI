@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, StreamableFile } from '@nestjs/common';
 import { esitoPreventivoSchema, preventivoSchema, type EsitoPreventivoInput, type PreventivoInput } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { PreventiviService } from './preventivi.service';
 
 @Controller('preventivi')
+@Accesso('commerciale')
 export class PreventiviController {
   constructor(private readonly service: PreventiviService) {}
 

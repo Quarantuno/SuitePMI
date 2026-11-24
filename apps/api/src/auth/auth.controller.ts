@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@suite/shared';
+import { accettaInvitoSchema, loginSchema, registerSchema, type AccettaInvitoInput, type LoginInput, type RegisterInput } from '@suite/shared';
+import { z } from 'zod';
 import { CurrentUser, Public, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { AuthService } from './auth.service';
@@ -23,8 +24,26 @@ export class AuthController {
     return this.auth.login(body);
   }
 
+  @Public()
+  @Post('invito')
+  @Header('Cache-Control', 'private, no-store')
+  accettaInvito(@Body(new ZodPipe(accettaInvitoSchema)) body: AccettaInvitoInput) {
+    return this.auth.accettaInvito(body);
+  }
+
+  @Post('azienda')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  cambiaAzienda(
+    @CurrentUser() user: SessionUser,
+    @Body(new ZodPipe(z.object({ aziendaId: z.uuid() }).strict())) body: { aziendaId: string },
+  ) {
+    return this.auth.cambiaAzienda(user, body.aziendaId);
+  }
+
   @SkipThrottle({ auth: true })
   @Get('me')
+  @Header('Cache-Control', 'private, no-store')
   me(@CurrentUser() user: SessionUser) {
     return this.auth.me(user);
   }

@@ -1,14 +1,14 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   addDays, minutiPerGiorno, saldoPaghe, type Assenza, type AssenzaInput, type ContrattoLavoro, type ContrattoLavoroInput,
   type ContrattoLavoroSintesi, type Persona, type PersonaInput, type Presenza, type PresenzaInput, type ProspettoPaghe,
   type ProspettoPagheInput, type RiepilogoPaghe, type StatoPersona,
 } from '@suite/shared';
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { SessionUser } from '../common/auth';
 import { generaProspettoPaghePdf } from './prospetto-paghe.pdf';
 import { DbService, type Tx } from '../db/db.service';
-import { assenze, aziende, contrattiLavoro, membri, personale, presenze, prospettiPaghe } from '../db/schema';
+import { assenze, aziende, contrattiLavoro, personale, presenze, prospettiPaghe } from '../db/schema';
 import { generaContrattoLavoroPdf } from './contratto-lavoro.pdf';
 
 const campiPersona = {
@@ -59,7 +59,7 @@ export class PersonaleService {
   constructor(private readonly db: DbService) {}
 
   list(user: SessionUser): Promise<Persona[]> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const rows = await tx.select(campiPersona).from(personale)
         .orderBy(asc(personale.cognome), asc(personale.nome), asc(personale.id));
       const oggi = calendarioItaliano.format(new Date());
@@ -68,7 +68,7 @@ export class PersonaleService {
   }
 
   create(user: SessionUser, input: PersonaInput): Promise<Persona> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const [persona] = await tx.insert(personale)
         .values({ ...input, aziendaId: user.aziendaId })
         .returning(campiPersona);
@@ -77,7 +77,7 @@ export class PersonaleService {
   }
 
   update(user: SessionUser, id: string, input: PersonaInput): Promise<Persona> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       await this.bloccaPersona(tx, id);
       const [incompatibile] = await tx.select({ id: assenze.id }).from(assenze).where(and(
         eq(assenze.personaId, id),
@@ -100,7 +100,7 @@ export class PersonaleService {
 
   calendario(user: SessionUser, mese: string): Promise<Assenza[]> {
     const { inizio, fine } = limitiMese(mese);
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const righe = await tx.select({
         id: assenze.id,
         personaId: assenze.personaId,
@@ -119,7 +119,7 @@ export class PersonaleService {
   }
 
   registraAssenza(user: SessionUser, input: AssenzaInput): Promise<Assenza> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const persona = await this.bloccaPersona(tx, input.personaId);
       if (input.dal < persona.dataIngresso || (persona.dataUscita && input.al > persona.dataUscita)) {
         throw new BadRequestException('L’assenza deve rientrare nelle date di ingresso e uscita');
@@ -151,7 +151,7 @@ export class PersonaleService {
   }
 
   rimuoviAssenza(user: SessionUser, id: string): Promise<void> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const [rimossa] = await tx.delete(assenze).where(eq(assenze.id, id)).returning({ id: assenze.id });
       if (!rimossa) throw new NotFoundException('Assenza non trovata');
     });
@@ -159,7 +159,7 @@ export class PersonaleService {
 
   registroPresenze(user: SessionUser, mese: string): Promise<Presenza[]> {
     const { inizio, fine } = limitiMese(mese);
-    return this.perTitolari(user, (tx) => tx.select({
+    return this.db.withTenant(user.aziendaId, (tx) => tx.select({
       id: presenze.id,
       personaId: presenze.personaId,
       giorno: presenze.giorno,
@@ -173,7 +173,7 @@ export class PersonaleService {
   }
 
   salvaPresenza(user: SessionUser, input: PresenzaInput, id?: string): Promise<Presenza> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const { personaId, giorno, ...durata } = input;
       const persona = await this.bloccaPersona(tx, personaId);
       if (giorno < persona.dataIngresso || (persona.dataUscita && giorno > persona.dataUscita)) {
@@ -205,7 +205,7 @@ export class PersonaleService {
   }
 
   rimuoviPresenza(user: SessionUser, id: string): Promise<void> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const [rimossa] = await tx.delete(presenze).where(eq(presenze.id, id)).returning({ id: presenze.id });
       if (!rimossa) throw new NotFoundException('Presenza non trovata');
     });
@@ -213,7 +213,7 @@ export class PersonaleService {
 
   riepilogoPaghe(user: SessionUser, mese: string): Promise<RiepilogoPaghe[]> {
     const { inizio, fine } = limitiMese(mese);
-    return this.perTitolari(user, (tx) => {
+    return this.db.withTenant(user.aziendaId, (tx) => {
       const ore = tx.select({
         personaId: presenze.personaId,
         giorni: sql`count(*)`.as('giorni'),
@@ -256,7 +256,7 @@ export class PersonaleService {
   }
 
   prospetti(user: SessionUser, mese: string): Promise<ProspettoPaghe[]> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const righe = await tx.select({
         prospetto: prospettiPaghe,
         persona: { nome: personale.nome, cognome: personale.cognome, mansione: personale.mansione },
@@ -270,7 +270,7 @@ export class PersonaleService {
   }
 
   salvaProspetto(user: SessionUser, input: ProspettoPagheInput): Promise<ProspettoPaghe> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const persona = await tx.query.personale.findFirst({
         columns: { nome: true, cognome: true, mansione: true },
         where: eq(personale.id, input.personaId),
@@ -287,7 +287,7 @@ export class PersonaleService {
   }
 
   async pdfProspetto(user: SessionUser, id: string): Promise<Buffer> {
-    const dati = await this.perTitolari(user, async (tx) => {
+    const dati = await this.db.withTenant(user.aziendaId, async (tx) => {
       const [riga] = await tx.select({
         prospetto: prospettiPaghe,
         persona: { nome: personale.nome, cognome: personale.cognome, mansione: personale.mansione },
@@ -304,7 +304,7 @@ export class PersonaleService {
   }
 
   contrattiLavoro(user: SessionUser, personaId: string): Promise<ContrattoLavoroSintesi[]> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const persona = await tx.query.personale.findFirst({ where: eq(personale.id, personaId), columns: { id: true } });
       if (!persona) throw new NotFoundException('Persona non trovata');
       return tx.select(sintesiContrattoLavoro).from(contrattiLavoro)
@@ -314,7 +314,7 @@ export class PersonaleService {
   }
 
   creaContrattoLavoro(user: SessionUser, personaId: string, input: ContrattoLavoroInput): Promise<ContrattoLavoro> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       await this.bloccaPersona(tx, personaId);
       const [bozza] = await tx.insert(contrattiLavoro)
         .values({ ...input, aziendaId: user.aziendaId, personaId }).returning(campiContrattoLavoro);
@@ -323,7 +323,7 @@ export class PersonaleService {
   }
 
   leggiContrattoLavoro(user: SessionUser, personaId: string, id: string): Promise<ContrattoLavoro> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const [bozza] = await tx.select(campiContrattoLavoro).from(contrattiLavoro)
         .where(bozzaDellaPersona(personaId, id));
       if (!bozza) throw new NotFoundException('Bozza non trovata');
@@ -332,7 +332,7 @@ export class PersonaleService {
   }
 
   aggiornaContrattoLavoro(user: SessionUser, personaId: string, id: string, input: ContrattoLavoroInput): Promise<ContrattoLavoro> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const [bozza] = await tx.update(contrattiLavoro).set(input)
         .where(bozzaDellaPersona(personaId, id)).returning(campiContrattoLavoro);
       if (!bozza) throw new NotFoundException('Bozza non trovata');
@@ -341,7 +341,7 @@ export class PersonaleService {
   }
 
   rimuoviContrattoLavoro(user: SessionUser, personaId: string, id: string): Promise<void> {
-    return this.perTitolari(user, async (tx) => {
+    return this.db.withTenant(user.aziendaId, async (tx) => {
       const [bozza] = await tx.delete(contrattiLavoro)
         .where(bozzaDellaPersona(personaId, id)).returning({ id: contrattiLavoro.id });
       if (!bozza) throw new NotFoundException('Bozza non trovata');
@@ -349,7 +349,7 @@ export class PersonaleService {
   }
 
   async pdfContrattoLavoro(user: SessionUser, personaId: string, id: string): Promise<Buffer> {
-    const dati = await this.perTitolari(user, async (tx) => {
+    const dati = await this.db.withTenant(user.aziendaId, async (tx) => {
       const [riga] = await tx.select({
         ...campiContrattoLavoro,
         persona: { nome: personale.nome, cognome: personale.cognome, mansione: personale.mansione },
@@ -369,18 +369,5 @@ export class PersonaleService {
     const [persona] = await tx.select(campiPersona).from(personale).where(eq(personale.id, id)).for('update');
     if (!persona) throw new NotFoundException('Persona non trovata');
     return persona;
-  }
-
-  private perTitolari<T>(user: SessionUser, operazione: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.db.withTenant(user.aziendaId, async (tx) => {
-      const [membro] = await tx.select({ ruolo: membri.ruolo }).from(membri)
-        .where(and(
-          eq(membri.aziendaId, user.aziendaId),
-          eq(membri.utenteId, user.utenteId),
-          inArray(membri.ruolo, ['titolare', 'admin']),
-        ));
-      if (!membro) throw new ForbiddenException('La gestione del personale è riservata agli amministratori');
-      return operazione(tx);
-    });
   }
 }

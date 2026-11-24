@@ -20,12 +20,13 @@ import {
   type ImportXmlInput,
   type PagamentoInput,
 } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { FattureService } from './fatture.service';
 import { decodificaXml, estraiDaP7m, P7mError } from './p7m';
 
 @Controller('fatture')
+@Accesso('finanza')
 export class FattureController {
   constructor(private readonly service: FattureService) {}
 
@@ -78,6 +79,7 @@ export class FattureController {
 }
 
 @Controller('scadenze')
+@Accesso('finanza')
 export class ScadenzeController {
   constructor(private readonly service: FattureService) {}
 

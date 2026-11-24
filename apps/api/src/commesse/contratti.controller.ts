@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, StreamableFile } from '@nestjs/common';
 import { contrattoSchema, type ContrattoInput } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { ContrattiService } from './contratti.service';
 
 @Controller('commesse/:commessaId/contratti')
+@Accesso('commerciale')
 export class ContrattiController {
   constructor(private readonly service: ContrattiService) {}
 

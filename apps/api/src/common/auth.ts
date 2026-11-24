@@ -2,6 +2,7 @@ import {
   CanActivate,
   createParamDecorator,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   SetMetadata,
   UnauthorizedException,
@@ -9,10 +10,15 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { puoAccedere, type Permesso, type RuoloAzienda } from '@suite/shared';
+import { and, eq } from 'drizzle-orm';
+import { DbService } from '../db/db.service';
+import { membri } from '../db/schema';
 
 export interface SessionUser {
   utenteId: string;
   aziendaId: string;
+  ruolo: RuoloAzienda;
 }
 
 export interface JwtPayload {
@@ -21,6 +27,8 @@ export interface JwtPayload {
 }
 
 const IS_PUBLIC = 'isPublic';
+const PERMESSO = 'permesso';
+export const Accesso = (permesso: Permesso) => SetMetadata(PERMESSO, permesso);
 /** Rende una rotta accessibile senza token. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
@@ -30,6 +38,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    private readonly dbs: DbService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -43,13 +52,26 @@ export class AuthGuard implements CanActivate {
     const [type, token] = req.headers.authorization?.split(' ') ?? [];
     if (type !== 'Bearer' || !token) throw new UnauthorizedException('Accesso richiesto');
 
+    let payload: JwtPayload;
     try {
-      const payload = await this.jwt.verifyAsync<JwtPayload>(token);
-      req.user = { utenteId: payload.sub, aziendaId: payload.aid };
-      return true;
+      payload = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException('Sessione scaduta o non valida');
     }
+
+    const [membro] = await this.dbs.db.select({ ruolo: membri.ruolo }).from(membri)
+      .where(and(eq(membri.utenteId, payload.sub), eq(membri.aziendaId, payload.aid)));
+    if (!membro) throw new UnauthorizedException('Accesso all’azienda revocato');
+
+    const permesso = this.reflector.getAllAndOverride<Permesso>(PERMESSO, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (permesso && !puoAccedere(membro.ruolo, permesso)) {
+      throw new ForbiddenException('Il tuo ruolo non ha accesso a questa sezione');
+    }
+    req.user = { utenteId: payload.sub, aziendaId: payload.aid, ruolo: membro.ruolo };
+    return true;
   }
 }
 

@@ -9,11 +9,12 @@ import {
   type CommessaInput,
   type CostoCommessaInput,
 } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { CommesseService } from './commesse.service';
 
 @Controller('commesse')
+@Accesso('commerciale')
 export class CommesseController {
   constructor(private readonly service: CommesseService) {}
 

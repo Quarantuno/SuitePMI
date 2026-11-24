@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { aziendaUpdateSchema, type AziendaUpdateInput } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { AziendaService } from './azienda.service';
 
 @Controller('azienda')
+@Accesso('impostazioni')
 export class AziendaController {
   constructor(private readonly service: AziendaService) {}
 

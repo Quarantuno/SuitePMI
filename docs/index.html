@@ -17,6 +17,7 @@
   <div class="pagina">
     <nav aria-label="Indice della documentazione">
       <a href="#avvio">Avvio rapido</a>
+      <a href="#team">Configurare il team</a>
       <a href="#fatture">Fatture e incassi</a>
       <a href="#solleciti">Solleciti</a>
       <a href="#cassa">Cassa</a>
@@ -54,6 +55,18 @@ pnpm db:up
 pnpm db:migrate
 pnpm dev</code></pre>
         <p>Per fermare anche PostgreSQL e Mailpit, esegui <code>pnpm db:down</code>.</p>
+      </section>
+
+      <section id="team">
+        <h2>Configurare il team</h2>
+        <p>Dopo aver registrato l’azienda arrivi in <strong>Team</strong>. Indica l’email del collega, scegli il ruolo e usa <strong>Genera invito</strong>. Copia il link e condividilo con il destinatario. Il link è monouso, scade dopo 7 giorni e può essere revocato.</p>
+        <ul>
+          <li><strong>HR</strong> gestisce personale, ferie, presenze, contratti di lavoro e preparazione paghe.</li>
+          <li><strong>Sales</strong> gestisce clienti, fornitori, preventivi, commesse e contratti commerciali.</li>
+          <li><strong>IT</strong> può consultare la rubrica degli account aziendali.</li>
+          <li><strong>Amministrazione</strong> gestisce clienti, fornitori, fatture, incassi, solleciti e cassa.</li>
+        </ul>
+        <p>Titolare e amministratori possono aggiornare i ruoli operativi e revocare accessi. Chi appartiene a più aziende può scegliere quella attiva dal menu laterale.</p>
       </section>
 
       <section id="fatture">
@@ -96,7 +109,7 @@ pnpm dev</code></pre>
 
       <section id="personale">
         <h2>Personale</h2>
-        <p>Titolari e amministratori possono creare le schede e indicare mansione, email di lavoro e date di ingresso e uscita. I filtri della pagina <strong>Personale</strong> aiutano a trovare una persona per nome, mansione o stato.</p>
+        <p>Titolari, amministratori e HR possono creare le schede e indicare mansione, email di lavoro e date di ingresso e uscita. I filtri della pagina <strong>Personale</strong> aiutano a trovare una persona per nome, mansione o stato.</p>
 
         <h3>Bozze di contratto di lavoro</h3>
         <p>Dalla riga della persona apri <strong>Contratti di lavoro → Nuova bozza</strong>. Inserisci titolo, decorrenza e testo. Puoi salvare più bozze per persona e scaricare un PDF con i dati dell’azienda e della scheda del personale. Ogni PDF riporta la dicitura <strong>Bozza di contratto di lavoro</strong>.</p>

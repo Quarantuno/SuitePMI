@@ -1,14 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import type { AuthResponse } from '@suite/shared';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Button, ErrorBox, Field, fieldError } from '../ui';
 
 export function Accesso({ modo }: { modo: 'login' | 'registrazione' }) {
   const { entra } = useAuth();
-  const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '', nome: '', ragioneSociale: '', partitaIva: '' });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -18,10 +17,7 @@ export function Accesso({ modo }: { modo: 'login' | 'registrazione' }) {
       modo === 'login'
         ? api<AuthResponse>('/auth/login', { body: { email: form.email, password: form.password } })
         : api<AuthResponse>('/auth/register', { body: form }),
-    onSuccess: (r) => {
-      entra(r);
-      navigate('/', { replace: true });
-    },
+    onSuccess: entra,
   });
 
   const onSubmit = (e: FormEvent) => {
@@ -42,8 +38,8 @@ export function Accesso({ modo }: { modo: 'login' | 'registrazione' }) {
         <h1>{modo === 'login' ? 'Accedi' : 'Crea il tuo account'}</h1>
         <p className="muted">
           {modo === 'login'
-            ? 'Incassi, fatture e clienti della tua azienda in un unico posto.'
-            : 'Registra la tua azienda: in pochi minuti vedi quanto ti devono i clienti.'}
+            ? 'Accedi allo spazio della tua azienda.'
+            : 'Registra l’azienda e configura il team.'}
         </p>
 
         {modo === 'registrazione' && (

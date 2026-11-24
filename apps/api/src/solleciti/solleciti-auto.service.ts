@@ -157,6 +157,6 @@ export class SollecitiAutoService {
       .orderBy(asc(membri.createdAt));
     const m = membriAzienda.find((x) => x.ruolo === 'titolare') ?? membriAzienda[0];
     if (!m) throw new BadRequestException("L'azienda non ha utenti a cui intestare i solleciti");
-    return { utenteId: m.utenteId, aziendaId };
+    return { utenteId: m.utenteId, aziendaId, ruolo: m.ruolo };
   }
 }

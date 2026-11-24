@@ -6,6 +6,8 @@ import { AuthGuard } from '../common/auth';
 import { config } from '../config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { TeamController } from './team.controller';
+import { TeamService } from './team.service';
 
 @Module({
   imports: [
@@ -20,7 +22,7 @@ import { AuthService } from './auth.service';
       signOptions: { expiresIn: '7d' },
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
+  controllers: [AuthController, TeamController],
+  providers: [AuthService, TeamService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AuthModule {}

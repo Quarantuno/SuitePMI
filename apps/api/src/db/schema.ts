@@ -1,4 +1,4 @@
-import { statiCommessa, statiPreventivo, tipiAssenza, type VocePreventivo } from '@suite/shared';
+import { ruoliAzienda, ruoliOperativi, statiCommessa, statiPreventivo, tipiAssenza, type VocePreventivo } from '@suite/shared';
 import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
@@ -65,13 +65,32 @@ export const membri = pgTable(
     utenteId: uuid('utente_id')
       .notNull()
       .references(() => utenti.id, { onDelete: 'cascade' }),
-    ruolo: text('ruolo', { enum: ['titolare', 'admin', 'membro'] }).notNull().default('membro'),
+    ruolo: text('ruolo', { enum: ruoliAzienda }).notNull().default('membro'),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.aziendaId, t.utenteId] })],
+  (t) => [
+    primaryKey({ columns: [t.aziendaId, t.utenteId] }),
+    check('membri_ruolo_valido', sql`${t.ruolo} IN ('titolare', 'admin', 'membro', 'hr', 'sales', 'it', 'amministrazione')`),
+  ],
 );
 
-// --- Tabelle del tenant --------------------------------------------------
+export const invitiTeam = pgTable(
+  'inviti_team',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    aziendaId: uuid('azienda_id').notNull().references(() => aziende.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    ruolo: text('ruolo', { enum: ruoliOperativi }).notNull(),
+    codiceHash: text('codice_hash').notNull().unique(),
+    scadeIl: timestamp('scade_il', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('inviti_team_azienda_email_idx').on(t.aziendaId, t.email),
+    check('inviti_team_ruolo_valido', sql`${t.ruolo} IN ('hr', 'sales', 'it', 'amministrazione')`),
+  ],
+);
+
+// --- Altre tabelle del tenant -------------------------------------------
 
 const aziendaId = () =>
   uuid('azienda_id')

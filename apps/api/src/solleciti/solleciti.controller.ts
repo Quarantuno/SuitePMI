@@ -18,11 +18,12 @@ import {
   type SollecitoCreateInput,
   type SollecitoInviaInput,
 } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { SollecitiService } from './solleciti.service';
 
 @Controller('solleciti')
+@Accesso('finanza')
 export class SollecitiController {
   constructor(private readonly service: SollecitiService) {}
 

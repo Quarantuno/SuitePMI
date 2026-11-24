@@ -403,3 +403,13 @@ input:disabled { color: var(--muted); background: var(--surface-2); }
   display: grid; grid-template-columns: auto auto; justify-content: end; gap: 4px 20px;
 }
 .totali-preventivo dd { margin: 0; text-align: right; }
+
+.workspace-select {
+  width: 100%;
+  margin-top: .65rem;
+  padding: .4rem .55rem;
+  border: 1px solid #54708e;
+  border-radius: .4rem;
+  background: #1c334f;
+  color: #fff;
+}

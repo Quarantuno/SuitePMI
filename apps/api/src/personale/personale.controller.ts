@@ -4,11 +4,12 @@ import {
   presenzaSchema, prospettoPagheSchema, type AssenzaInput, type ContrattoLavoroInput, type PersonaInput,
   type PresenzaInput, type ProspettoPagheInput,
 } from '@suite/shared';
-import { CurrentUser, type SessionUser } from '../common/auth';
+import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { PersonaleService } from './personale.service';
 
 @Controller('personale')
+@Accesso('personale')
 export class PersonaleController {
   constructor(private readonly service: PersonaleService) {}
 
