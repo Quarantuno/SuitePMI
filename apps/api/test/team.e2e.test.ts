@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { AuthResponse, InvitoTeam, InvitoTeamInput } from '@suite/shared';
+import type { AuthResponse, InvitoTeam, InvitoTeamInput, PaginaAttivitaTeam } from '@suite/shared';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -68,6 +68,7 @@ it('applica i ruoli ai moduli, aggiorna gli accessi dei token in uso e isola i t
     expect(sessione).toMatchObject({ ruolo, azienda: { id: titolare.azienda.id } });
     for (const path of consentiti) await http.get('/api' + path).set(auth(sessione)).expect(200);
     for (const path of vietati) await http.get('/api' + path).set(auth(sessione)).expect(403);
+    await http.get('/api/team/attivita').set(auth(sessione)).expect(403);
     await http.post('/api/team/inviti').set(auth(sessione)).send({ email: 'x@example.test', ruolo: 'hr' }).expect(403);
     if (ruolo === 'sales') sales = sessione;
   }
@@ -80,12 +81,33 @@ it('applica i ruoli ai moduli, aggiorna gli accessi dei token in uso e isola i t
   await http.patch(path).set(auth(titolare)).send({ ruolo: 'admin' }).expect(400);
   await http.patch('/api/team/membri/' + titolare.utente.id).set(auth(titolare)).send({ ruolo: 'hr' }).expect(404);
   await http.patch(path).set(auth(titolare)).send({ ruolo: 'hr' }).expect(204);
+  await http.patch(path).set(auth(titolare)).send({ ruolo: 'hr' }).expect(204);
   await http.get('/api/preventivi').set(auth(sales!)).expect(403);
   await http.get('/api/personale').set(auth(sales!)).expect(200);
   const me = await http.get('/api/auth/me').set(auth(sales!)).expect(200);
   expect(me.body.ruolo).toBe('hr');
   await http.delete(path).set(auth(titolare)).expect(204);
   await http.get('/api/personale').set(auth(sales!)).expect(401);
+  const storico = (await http.get('/api/team/attivita').set(auth(titolare)).expect(200)
+    .expect('Cache-Control', 'private, no-store')).body as PaginaAttivitaTeam;
+  expect(storico.eventi).toHaveLength(10);
+  expect(storico.eventi).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      tipo: 'invito_generato', attoreEmail: titolare.utente.email, destinatarioEmail: sales!.utente.email, ruoloNuovo: 'sales',
+    }),
+    expect.objectContaining({
+      tipo: 'invito_accettato', attoreEmail: sales!.utente.email, destinatarioEmail: sales!.utente.email, ruoloNuovo: 'sales',
+    }),
+    expect.objectContaining({
+      tipo: 'ruolo_modificato', attoreEmail: titolare.utente.email, destinatarioEmail: sales!.utente.email,
+      ruoloPrecedente: 'sales', ruoloNuovo: 'hr',
+    }),
+    expect.objectContaining({
+      tipo: 'accesso_revocato', attoreEmail: titolare.utente.email, destinatarioEmail: sales!.utente.email, ruoloPrecedente: 'hr',
+    }),
+  ]));
+  await http.get('/api/team/attivita').set(auth(estraneo)).expect(200, { eventi: [], prossimo: null });
+  await http.get('/api/team/attivita?prima=' + storico.eventi[0]!.id).set(auth(estraneo)).expect(404);
   await http.get('/api/team/membri').set(auth(estraneo)).expect(200, [{
     id: estraneo.utente.id, nome: estraneo.utente.nome, email: estraneo.utente.email, ruolo: 'titolare',
   }]);
@@ -126,4 +148,47 @@ it('usa un invito monouso destinato a un’email e consente di cambiare azienda 
   }
   await usa(scaduto.codice, scaduto.email).expect(404);
   await http.get('/api/team/inviti').set(auth(titolare)).expect(200, []);
+  const storico = (await http.get('/api/team/attivita').set(auth(titolare)).expect(200)).body as PaginaAttivitaTeam;
+  expect(storico.eventi.filter((evento) => evento.tipo === 'invito_accettato')).toMatchObject([
+    { attoreEmail: collega.utente.email, destinatarioEmail: collega.utente.email },
+  ]);
+  expect(storico.eventi.filter((evento) => evento.tipo === 'invito_revocato')).toMatchObject([
+    { attoreEmail: titolare.utente.email, destinatarioEmail: revocato.email, ruoloPrecedente: 'it' },
+  ]);
+});
+
+it('pagina lo storico senza duplicati e consente all’app di aggiungere attività senza riscriverle', async () => {
+  const titolare = await registra('titolare-storico');
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("SELECT set_config('app.azienda_id', $1, true)", [titolare.azienda.id]);
+    await db.query(`
+      INSERT INTO attivita_team (azienda_id, tipo, attore_email, destinatario_email, ruolo_nuovo, quando)
+      SELECT $1, 'invito_generato', $2, 'collega-' || n || '@example.test', 'it', now() - interval '1 day'
+      FROM generate_series(1, 32) AS n
+    `, [titolare.azienda.id, titolare.utente.email]);
+    await db.query('COMMIT');
+
+    for (const sql of ['UPDATE attivita_team SET attore_email = $1', 'DELETE FROM attivita_team WHERE attore_email = $1']) {
+      await db.query('BEGIN');
+      await db.query("SELECT set_config('app.azienda_id', $1, true)", [titolare.azienda.id]);
+      await expect(db.query(sql, [titolare.utente.email])).rejects.toMatchObject({ code: '42501' });
+      await db.query('ROLLBACK');
+    }
+  } finally {
+    await db.end();
+  }
+
+  await http.get('/api/team/attivita?prima=non-valido').set(auth(titolare)).expect(400);
+  const prima = (await http.get('/api/team/attivita').set(auth(titolare)).expect(200)).body as PaginaAttivitaTeam;
+  expect(prima.eventi).toHaveLength(30);
+  expect(prima.prossimo).toBe(prima.eventi.at(-1)!.id);
+
+  await invita(titolare, 'evento-nuovo@example.test', 'hr');
+  const seconda = (await http.get('/api/team/attivita?prima=' + prima.prossimo).set(auth(titolare)).expect(200)).body as PaginaAttivitaTeam;
+  expect(seconda.eventi).toHaveLength(2);
+  expect(seconda.prossimo).toBeNull();
+  expect(new Set([...prima.eventi, ...seconda.eventi].map((evento) => evento.id)).size).toBe(32);
 });

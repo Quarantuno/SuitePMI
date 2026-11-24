@@ -4,6 +4,7 @@ import {
   type InvitoTeam, type InvitoTeamInput, type MembroTeam,
 } from '@suite/shared';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Button, Empty, ErrorBox, Field, PageHeader, Select, Tabella } from '../ui';
@@ -75,7 +76,8 @@ export function Team() {
 
   return (
     <>
-      <PageHeader title="Team" subtitle={gestione ? 'Organizza gli accessi dei colleghi per ruolo.' : 'Rubrica degli account aziendali.'} />
+      <PageHeader title="Team" subtitle={gestione ? 'Organizza gli accessi dei colleghi per ruolo.' : 'Rubrica degli account aziendali.'}
+        actions={gestione && <Link to="/team/attivita">Attività del team</Link>} />
       <ErrorBox error={membri.error ?? inviti.error ?? modifica.error ?? rimuovi.error ?? revoca.error} />
       {gestione && (
         <section className="card">

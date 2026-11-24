@@ -47,3 +47,23 @@ export type AccettaInvitoInput = z.infer<typeof accettaInvitoSchema>;
 
 export type MembroTeam = { id: string; nome: string; email: string; ruolo: RuoloAzienda };
 export type InvitoTeam = { id: string; email: string; ruolo: InvitoTeamInput['ruolo']; scadeIl: string };
+
+export const tipiAttivitaTeam = [
+  'invito_generato', 'invito_revocato', 'invito_accettato', 'ruolo_modificato', 'accesso_revocato',
+] as const;
+
+export type TipoAttivitaTeam = (typeof tipiAttivitaTeam)[number];
+
+export type AttivitaTeam = {
+  id: string;
+  tipo: TipoAttivitaTeam;
+  attoreEmail: string;
+  destinatarioEmail: string;
+  ruoloPrecedente: RuoloAzienda | null;
+  ruoloNuovo: RuoloAzienda | null;
+  quando: string;
+};
+
+export const attivitaTeamQuerySchema = z.object({ prima: z.uuid().optional() });
+export type AttivitaTeamQuery = z.infer<typeof attivitaTeamQuerySchema>;
+export type PaginaAttivitaTeam = { eventi: AttivitaTeam[]; prossimo: string | null };

@@ -8,6 +8,7 @@ import type { JwtPayload, SessionUser } from '../common/auth';
 import { pgErrorCode, UNIQUE_VIOLATION } from '../common/pg-errors';
 import { DbService } from '../db/db.service';
 import { aziende, invitiTeam, membri, utenti } from '../db/schema';
+import { registraAttivitaTeam } from './attivita-team';
 import { hashInvito } from './invito';
 
 @Injectable()
@@ -116,6 +117,10 @@ export class AuthService {
         await tx.insert(membri).values({ aziendaId: azienda.id, utenteId, ruolo: riscattato.ruolo }).onConflictDoNothing();
         const [membro] = await tx.select({ ruolo: membri.ruolo }).from(membri)
           .where(and(eq(membri.aziendaId, azienda.id), eq(membri.utenteId, utenteId)));
+        await tx.execute(sql`select set_config('app.azienda_id', ${azienda.id}, true)`);
+        await registraAttivitaTeam(tx, utenteId, {
+          aziendaId: azienda.id, tipo: 'invito_accettato', destinatarioEmail: input.email, ruoloNuovo: membro!.ruolo,
+        });
         return { utente: utente!, azienda, ruolo: membro!.ruolo };
       });
       return this.session(dati.utente, dati.azienda, dati.ruolo);

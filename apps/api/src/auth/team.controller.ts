@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { invitoTeamSchema, ruoloTeamSchema, type InvitoTeamInput } from '@suite/shared';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { attivitaTeamQuerySchema, invitoTeamSchema, ruoloTeamSchema, type AttivitaTeamQuery, type InvitoTeamInput } from '@suite/shared';
 import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { TeamService } from './team.service';
@@ -30,6 +30,12 @@ export class TeamController {
   @HttpCode(204)
   rimuoviMembro(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.team.rimuoviMembro(user, id);
+  }
+
+  @Get('attivita')
+  @Header('Cache-Control', 'private, no-store')
+  attivita(@CurrentUser() user: SessionUser, @Query(new ZodPipe(attivitaTeamQuerySchema)) query: AttivitaTeamQuery) {
+    return this.team.attivita(user, query.prima);
   }
 
   @Get('inviti')

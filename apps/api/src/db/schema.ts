@@ -1,4 +1,4 @@
-import { ruoliAzienda, ruoliOperativi, statiCommessa, statiPreventivo, tipiAssenza, type VocePreventivo } from '@suite/shared';
+import { ruoliAzienda, ruoliOperativi, tipiAttivitaTeam, statiCommessa, statiPreventivo, tipiAssenza, type VocePreventivo } from '@suite/shared';
 import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
@@ -96,6 +96,21 @@ const aziendaId = () =>
   uuid('azienda_id')
     .notNull()
     .references(() => aziende.id, { onDelete: 'cascade' });
+
+export const attivitaTeam = pgTable(
+  'attivita_team',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    aziendaId: aziendaId(),
+    tipo: text('tipo', { enum: tipiAttivitaTeam }).notNull(),
+    attoreEmail: text('attore_email').notNull(),
+    destinatarioEmail: text('destinatario_email').notNull(),
+    ruoloPrecedente: text('ruolo_precedente', { enum: ruoliAzienda }),
+    ruoloNuovo: text('ruolo_nuovo', { enum: ruoliAzienda }),
+    quando: timestamp('quando', { withTimezone: true, precision: 3 }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [index('attivita_team_azienda_quando_idx').on(t.aziendaId, t.quando.desc(), t.id.desc())],
+);
 
 export const personale = pgTable(
   'personale',

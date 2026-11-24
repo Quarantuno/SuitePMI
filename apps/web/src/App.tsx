@@ -23,6 +23,7 @@ import { Solleciti } from './pages/Solleciti';
 import { Accesso } from './pages/Accesso';
 import { AccettaInvito } from './pages/AccettaInvito';
 import { Team } from './pages/Team';
+import { AttivitaTeam } from './pages/AttivitaTeam';
 import { Button, ErrorBox } from './ui';
 
 const sezioni: { titolo: string; voci: { to: string; nome: string; permesso: Permesso; end?: boolean }[] }[] = [
@@ -195,6 +196,9 @@ export function App() {
         </Route>
         <Route element={<Area permesso="team" />}>
           <Route path="team" element={<Team key={sessione.azienda.id} />} />
+        </Route>
+        <Route element={<Area permesso="gestioneTeam" />}>
+          <Route path="team/attivita" element={<AttivitaTeam key={sessione.azienda.id} />} />
         </Route>
         <Route element={<Area permesso="impostazioni" />}>
           <Route path="impostazioni" element={<Impostazioni />} />

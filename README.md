@@ -18,7 +18,7 @@ presenze e assenze e prepara il riepilogo mensile per le paghe.
 | **Preventivi** | Bozze, voci e IVA, esportazione PDF e conversione in commessa. |
 | **Commesse** | Budget, fatture collegate, rendiconto ore e spese, margine e bozze di contratto. |
 | **Personale** | Anagrafica, ingressi e uscite, ferie e permessi, registro presenze, bozze di contratto di lavoro, preparazione paghe. |
-| **Team** | Configurazione iniziale, link di invito, assegnazione dei ruoli e cambio azienda. |
+| **Team** | Configurazione iniziale, link di invito, assegnazione dei ruoli, storico delle attività e cambio azienda. |
 
 ## Avvio rapido
 
@@ -86,8 +86,14 @@ per creare un account oppure usare quella dell’account SuitePMI esistente. Chi
 appartiene a più aziende può cambiare azienda dal menu laterale.
 
 Da **Team** puoi spostare un membro operativo in un altro ruolo o revocargli
-l’accesso. La modifica vale anche per le sessioni già avviate. Gli account
-esistenti con ruolo **Membro** mantengono Finanza e Operatività commerciale
+l’accesso. La modifica vale anche per le sessioni già avviate.
+
+Da **Team → Attività del team**, titolari e amministratori possono consultare
+chi ha generato o revocato un invito, chi lo ha accettato e chi ha modificato
+un ruolo o revocato un accesso. Lo storico parte dall’installazione
+dell’aggiornamento.
+
+Gli account esistenti con ruolo **Membro** mantengono Finanza e Operatività commerciale
 finché un amministratore non assegna loro un nuovo ruolo. Le impostazioni
 aziendali sono riservate a titolare e amministratori.
 
@@ -378,6 +384,7 @@ Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header `Autho
 | GET | `/auth/me` | Utente, ruolo, azienda corrente e aziende accessibili |
 | POST | `/auth/invito` | Accetta un invito monouso con codice, email e credenziali |
 | POST | `/auth/azienda` | Cambia azienda attiva e rilascia il token per quella selezionata |
+| GET | `/team/attivita?prima=UUID` | Storico delle attività, con cursore facoltativo per gli eventi precedenti |
 | GET | `/team/membri` | Rubrica del team per titolari, amministratori e IT |
 | PATCH/DELETE | `/team/membri/:id` | Cambia il ruolo operativo o revoca l’accesso |
 | GET/POST | `/team/inviti` | Elenca gli inviti attivi o genera un codice monouso |
