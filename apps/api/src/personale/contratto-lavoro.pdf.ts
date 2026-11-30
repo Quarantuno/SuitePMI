@@ -1,3 +1,4 @@
+import { verificaTestiPdf } from '../common/limiti-pdf';
 import { formatData, type ContrattoLavoro } from '@suite/shared';
 import PDFDocument from 'pdfkit';
 
@@ -7,6 +8,8 @@ type BozzaPdf = ContrattoLavoro & {
 };
 
 export function generaContrattoLavoroPdf(bozza: BozzaPdf): Promise<Buffer> {
+  verificaTestiPdf(bozza.titolo, bozza.testo, bozza.azienda.ragioneSociale, bozza.azienda.indirizzo,
+    bozza.persona.nome, bozza.persona.cognome, bozza.persona.mansione);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: 'Bozza di contratto di lavoro' } });
     const parti: Buffer[] = [];

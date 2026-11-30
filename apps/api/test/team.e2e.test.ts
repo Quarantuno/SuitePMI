@@ -1,3 +1,4 @@
+import { conCodiceEmail } from './codice-email.fixture';
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -28,9 +29,9 @@ function auth(sessione: AuthResponse) {
 }
 
 async function registra(nome: string): Promise<AuthResponse> {
-  const risposta = await http.post('/api/auth/register').send({
+  const risposta = await http.post('/api/auth/register').send(await conCodiceEmail({
     email: nome + '@example.test', password, nome, ragioneSociale: nome, partitaIva: '12345678903',
-  }).expect(201);
+  })).expect(201);
   return risposta.body;
 }
 
@@ -64,7 +65,7 @@ it('applica i ruoli ai moduli, aggiorna gli accessi dei token in uso e isola i t
     await http.delete('/api/team/inviti/' + invito.id).set(auth(estraneo)).expect(404);
 
     const { body: sessione } = await http.post('/api/auth/invito')
-      .send({ codice: invito.codice, email: invito.email, nome: 'Collega ' + ruolo, password }).expect(201);
+      .send(await conCodiceEmail({ codice: invito.codice, email: invito.email, nome: 'Collega ' + ruolo, password })).expect(201);
     expect(sessione).toMatchObject({ ruolo, azienda: { id: titolare.azienda.id } });
     for (const path of consentiti) await http.get('/api' + path).set(auth(sessione)).expect(200);
     for (const path of vietati) await http.get('/api' + path).set(auth(sessione)).expect(403);

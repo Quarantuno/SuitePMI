@@ -28,18 +28,24 @@ const euroCents = z.number().int().nonnegative();
 
 // --- Auth ---------------------------------------------------------------
 
+export const emailAccessoSchema = z.email().max(254).toLowerCase();
+export const codiceEmailSchema = z.string().regex(/^[a-f0-9]{64}$/, 'Codice email non valido');
+export const richiestaCodiceEmailSchema = z.object({ email: emailAccessoSchema }).strict();
+
 export const registerSchema = z.object({
-  email: z.email().toLowerCase(),
-  password: z.string().min(10, 'La password deve avere almeno 10 caratteri'),
-  nome: z.string().trim().min(1),
-  ragioneSociale: z.string().trim().min(1),
+  email: emailAccessoSchema,
+  codiceEmail: codiceEmailSchema.optional(),
+  password: z.string().min(10, 'La password deve avere almeno 10 caratteri').max(1024),
+  nome: z.string().trim().min(1).max(100),
+  ragioneSociale: z.string().trim().min(1).max(200),
   partitaIva,
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const loginSchema = z.object({
-  email: z.email().toLowerCase(),
-  password: z.string().min(1),
+  email: emailAccessoSchema,
+  codiceEmail: codiceEmailSchema.optional(),
+  password: z.string().min(1).max(1024),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -49,13 +55,13 @@ export const tipoControparte = z.enum(['cliente', 'fornitore', 'entrambi']);
 
 export const controparteSchema = z.object({
   tipo: tipoControparte.default('cliente'),
-  denominazione: z.string().trim().min(1),
+  denominazione: z.string().trim().min(1).max(200),
   partitaIva: partitaIva.optional(),
   codiceFiscale: z.string().trim().toUpperCase().optional(),
   email: z.email().optional(),
   pec: z.email().optional(),
   telefono: z.string().trim().optional(),
-  indirizzo: z.string().trim().optional(),
+  indirizzo: z.string().trim().max(500).optional(),
   note: z.string().optional(),
   /** false: il cliente è escluso dai solleciti automatici. */
   sollecitiAutomatici: z.boolean().optional(),
@@ -132,8 +138,8 @@ const opzionale = <T extends z.ZodType>(schema: T) =>
   z.union([z.literal('').transform(() => null), schema]).optional();
 
 export const aziendaUpdateSchema = z.object({
-  ragioneSociale: z.string().trim().min(1).optional(),
-  indirizzo: opzionale(z.string().trim().min(1)),
+  ragioneSociale: z.string().trim().min(1).max(200).optional(),
+  indirizzo: opzionale(z.string().trim().min(1).max(500)),
   email: opzionale(z.email()),
   pec: opzionale(z.email()),
   iban: opzionale(iban),

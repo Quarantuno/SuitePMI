@@ -1,3 +1,4 @@
+import { conCodiceEmail } from './codice-email.fixture';
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -20,7 +21,7 @@ beforeAll(async () => {
   a = (
     await http
       .post('/api/auth/register')
-      .send({ email: 'cassa@test.it', password: 'password-sicura-1', nome: 'Lorenzo', ragioneSociale: 'Cassa Demo', partitaIva: '33344455564' })
+      .send(await conCodiceEmail({ email: 'cassa@test.it', password: 'password-sicura-1', nome: 'Lorenzo', ragioneSociale: 'Cassa Demo', partitaIva: '33344455564' }))
       .expect(201)
   ).body;
 });

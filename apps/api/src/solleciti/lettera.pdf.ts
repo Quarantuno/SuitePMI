@@ -1,3 +1,4 @@
+import { verificaTestiPdf } from '../common/limiti-pdf';
 import { formatData, type Azienda, type IsoDate } from '@suite/shared';
 import PDFDocument from 'pdfkit';
 
@@ -15,6 +16,8 @@ const MARGINE = 56; // ~2 cm
 
 /** Impagina la lettera su A4 con intestazione, destinatario, oggetto e testo. */
 export function lettera(d: DatiLettera): Promise<Buffer> {
+  verificaTestiPdf(d.mittente.ragioneSociale, d.mittente.indirizzo, d.mittente.email, d.mittente.pec,
+    d.destinatario.denominazione, d.destinatario.indirizzo, d.destinatario.pec, d.oggetto, d.testo, d.modalitaInvio);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',

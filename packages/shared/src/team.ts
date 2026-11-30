@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { codiceEmailSchema } from './schemas';
 
 export const ruoliOperativi = ['hr', 'sales', 'it', 'amministrazione'] as const;
 export const ruoliAzienda = ['titolare', 'admin', 'membro', ...ruoliOperativi] as const;
@@ -37,6 +38,7 @@ export const ruoloTeamSchema = z.object({ ruolo: z.enum(ruoliOperativi) }).stric
 export const invitoTeamSchema = ruoloTeamSchema.extend({ email: emailTeam });
 export const accettaInvitoSchema = z.object({
   codice: z.string().regex(/^[a-f0-9]{64}$/, 'Codice invito non valido'),
+  codiceEmail: codiceEmailSchema.optional(),
   email: emailTeam,
   password: z.string().min(1).max(1024),
   nome: z.string().trim().min(1).max(100).optional(),

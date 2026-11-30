@@ -1,3 +1,4 @@
+import { conCodiceEmail } from './codice-email.fixture';
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -23,9 +24,9 @@ afterAll(async () => {
 });
 
 async function registra(nome: string): Promise<AuthResponse> {
-  const res = await http.post('/api/auth/register').send({
+  const res = await http.post('/api/auth/register').send(await conCodiceEmail({
     email: nome + '@test.it', password: 'password-sicura-1', nome, ragioneSociale: nome, partitaIva: '12345678903',
-  }).expect(201);
+  })).expect(201);
   return res.body;
 }
 

@@ -11,19 +11,21 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { puoAccedere, type Permesso, type RuoloAzienda } from '@suite/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { DbService } from '../db/db.service';
-import { membri } from '../db/schema';
+import { membri, sessioni } from '../db/schema';
 
 export interface SessionUser {
   utenteId: string;
   aziendaId: string;
   ruolo: RuoloAzienda;
+  sessionId?: string;
 }
 
 export interface JwtPayload {
   sub: string;
   aid: string;
+  sid: string;
 }
 
 const IS_PUBLIC = 'isPublic';
@@ -59,9 +61,12 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Sessione scaduta o non valida');
     }
 
+    if (!payload.sid) throw new UnauthorizedException('Accedi di nuovo per aggiornare la sessione');
     const [membro] = await this.dbs.db.select({ ruolo: membri.ruolo }).from(membri)
-      .where(and(eq(membri.utenteId, payload.sub), eq(membri.aziendaId, payload.aid)));
-    if (!membro) throw new UnauthorizedException('Accesso all’azienda revocato');
+      .innerJoin(sessioni, eq(sessioni.utenteId, membri.utenteId))
+      .where(and(eq(membri.utenteId, payload.sub), eq(membri.aziendaId, payload.aid),
+        eq(sessioni.id, payload.sid), gt(sessioni.scadeIl, sql`now()`)));
+    if (!membro) throw new UnauthorizedException('Sessione scaduta o accesso revocato');
 
     const permesso = this.reflector.getAllAndOverride<Permesso>(PERMESSO, [
       context.getHandler(),
@@ -70,7 +75,7 @@ export class AuthGuard implements CanActivate {
     if (permesso && !puoAccedere(membro.ruolo, permesso)) {
       throw new ForbiddenException('Il tuo ruolo non ha accesso a questa sezione');
     }
-    req.user = { utenteId: payload.sub, aziendaId: payload.aid, ruolo: membro.ruolo };
+    req.user = { utenteId: payload.sub, aziendaId: payload.aid, ruolo: membro.ruolo, sessionId: payload.sid };
     return true;
   }
 }

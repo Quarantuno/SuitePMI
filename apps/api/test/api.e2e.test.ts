@@ -1,3 +1,4 @@
+import { conCodiceEmail } from './codice-email.fixture';
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -40,13 +41,13 @@ describe('nucleo: autenticazione', () => {
   it('registra due aziende', async () => {
     const resA = await http
       .post('/api/auth/register')
-      .send({
+      .send(await conCodiceEmail({
         email: 'Titolare@Officina.it',
         password: 'password-sicura-1',
         nome: 'Lorenzo',
         ragioneSociale: 'Officina Demo S.r.l.',
         partitaIva: 'IT12345678903',
-      })
+      }))
       .expect(201);
     a = resA.body;
     expect(a.utente.email).toBe('titolare@officina.it');
@@ -54,13 +55,13 @@ describe('nucleo: autenticazione', () => {
 
     const resB = await http
       .post('/api/auth/register')
-      .send({
+      .send(await conCodiceEmail({
         email: 'info@altra.it',
         password: 'password-sicura-2',
         nome: 'Giulia',
         ragioneSociale: 'Altra Azienda S.n.c.',
         partitaIva: '09876543217',
-      })
+      }))
       .expect(201);
     b = resB.body;
   });
@@ -68,30 +69,30 @@ describe('nucleo: autenticazione', () => {
   it('valida i dati e rifiuta i duplicati', async () => {
     const bad = await http
       .post('/api/auth/register')
-      .send({ email: 'x@y.it', password: 'corta', nome: 'X', ragioneSociale: 'X', partitaIva: '12345678901' })
+      .send(await conCodiceEmail({ email: 'x@y.it', password: 'corta', nome: 'X', ragioneSociale: 'X', partitaIva: '12345678901' }))
       .expect(400);
     expect(bad.body.errori.map((e: { campo: string }) => e.campo)).toEqual(['password', 'partitaIva']);
 
     await http
       .post('/api/auth/register')
-      .send({
+      .send(await conCodiceEmail({
         email: 'titolare@officina.it',
         password: 'password-sicura-1',
         nome: 'Doppione',
         ragioneSociale: 'Doppione',
         partitaIva: '01234567897',
-      })
+      }))
       .expect(409);
   });
 
   it('consente installazioni distinte con la stessa partita IVA senza condividere i dati', async () => {
-    const risposta = await http.post('/api/auth/register').send({
+    const risposta = await http.post('/api/auth/register').send(await conCodiceEmail({
       email: 'seconda-azienda@officina.it',
       password: 'password-sicura-1',
       nome: 'Secondo titolare',
       ragioneSociale: 'Seconda configurazione',
       partitaIva: a.azienda.partitaIva,
-    }).expect(201);
+    })).expect(201);
     expect(risposta.body.azienda.id).not.toBe(a.azienda.id);
     await http.get('/api/controparti').set(auth(risposta.body)).expect(200, []);
   });

@@ -37,7 +37,7 @@
 
       <section id="avvio">
         <h2>Avvio rapido</h2>
-        <p>Servono Node.js 22 o successivo, pnpm 10.28.0 e Docker con Compose. Avvia Docker, poi clona il branch stabile.</p>
+        <p>Servono Node.js 22.12 o successivo, pnpm 10.28.0 e Docker con Compose. Avvia Docker, poi clona il branch stabile.</p>
         <pre><code>git clone --branch main https://github.com/Quarantuno/SuitePMI.git
 cd SuitePMI
 pnpm install --frozen-lockfile
@@ -45,7 +45,7 @@ pnpm install --frozen-lockfile
 pnpm db:up
 pnpm db:migrate
 pnpm dev</code></pre>
-        <p>Apri <a href="http://localhost:5173">l’applicazione locale</a> e registra l’azienda. Per provare l’import con dati di esempio, usa la partita IVA <code>12345678903</code> e carica la <a href="https://github.com/Quarantuno/SuitePMI/blob/main/apps/api/test/fixtures/fattura-attiva.xml">fattura XML di prova</a>.</p>
+        <p>Apri <a href="http://localhost:5173">l’applicazione locale</a> e registra l’azienda. Richiedi il codice di conferma dalla pagina di registrazione e recuperalo in <a href="http://localhost:8025">Mailpit</a>. Per provare l’import con dati di esempio, usa la partita IVA <code>12345678903</code> e carica la <a href="https://github.com/Quarantuno/SuitePMI/blob/main/apps/api/test/fixtures/fattura-attiva.xml">fattura XML di prova</a>.</p>
         <h3>Aggiornare un’installazione esistente</h3>
         <p>Ferma l’app con <kbd>Ctrl+C</kbd>. Dalla radice del clone già esistente, aggiorna il ramo stabile e applica le migrazioni al database locale.</p>
         <pre><code>git switch main

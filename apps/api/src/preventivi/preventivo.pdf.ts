@@ -1,3 +1,4 @@
+import { verificaTestiPdf } from '../common/limiti-pdf';
 import { formatBps, formatData, formatEuro, totaliPreventivo, type Preventivo } from '@suite/shared';
 import PDFDocument from 'pdfkit';
 
@@ -5,6 +6,8 @@ export function generaPreventivoPdf(
   preventivo: Preventivo,
   azienda: { ragioneSociale: string; partitaIva: string },
 ): Promise<Buffer> {
+  verificaTestiPdf(azienda.ragioneSociale, preventivo.cliente.denominazione, preventivo.titolo, preventivo.note,
+    ...preventivo.voci.map((voce) => voce.descrizione));
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: preventivo.titolo } });
     const chunks: Buffer[] = [];

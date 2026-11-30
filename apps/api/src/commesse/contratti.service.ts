@@ -1,3 +1,4 @@
+import { verificaTestiPdf } from '../common/limiti-pdf';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { formatData, type Contratto, type ContrattoInput, type ContrattoSintesi } from '@suite/shared';
 import { and, desc, eq } from 'drizzle-orm';
@@ -63,6 +64,8 @@ export class ContrattiService {
       if (!riga) throw new NotFoundException('Bozza non trovata');
       return riga;
     });
+    verificaTestiPdf(dati.titolo, dati.testo, dati.nomeCommessa, dati.azienda.nome, dati.azienda.indirizzo,
+      dati.cliente.nome, dati.cliente.indirizzo);
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: dati.titolo } });
       const parti: Buffer[] = [];

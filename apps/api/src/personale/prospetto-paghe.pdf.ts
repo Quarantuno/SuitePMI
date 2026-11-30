@@ -1,7 +1,9 @@
+import { verificaTestiPdf } from '../common/limiti-pdf';
 import { campiProspettoPaghe, formatEuro, type ProspettoPaghe } from '@suite/shared';
 import PDFDocument from 'pdfkit';
 
 export function generaProspettoPaghePdf(p: ProspettoPaghe, azienda: string): Promise<Buffer> {
+  verificaTestiPdf(azienda, p.persona.nome, p.persona.cognome, p.persona.mansione);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: 'Prospetto interno paghe' } });
     const parti: Buffer[] = [];

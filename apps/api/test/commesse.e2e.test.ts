@@ -1,3 +1,4 @@
+import { conCodiceEmail } from './codice-email.fixture';
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +29,7 @@ afterAll(async () => {
 it('collega fatture, distingue incassi e storni e registra i costi della commessa', async () => {
   async function registra(nome: string, partitaIva: string): Promise<AuthResponse> {
     const res = await http.post('/api/auth/register')
-      .send({ email: nome + '@test.it', password: 'password-sicura-1', nome, ragioneSociale: nome, partitaIva })
+      .send(await conCodiceEmail({ email: nome + '@test.it', password: 'password-sicura-1', nome, ragioneSociale: nome, partitaIva }))
       .expect(201);
     return res.body;
   }

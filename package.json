@@ -5,7 +5,7 @@
   "description": "Suite all-in-one per PMI italiane",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=22"
+    "node": "^22.12.0 || >=24.0.0"
   },
   "scripts": {
     "db:up": "docker compose up -d db mail",

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AuthResponse } from '@suite/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, ApiError, getToken, setToken } from './api';
 
 type Sessione = Omit<AuthResponse, 'token'>;
 
@@ -9,7 +9,7 @@ interface AuthState {
   sessione: Sessione | null;
   caricamento: boolean;
   entra: (r: AuthResponse) => void;
-  esci: () => void;
+  esci: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -26,17 +26,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: 'always',
   });
 
-  const esci = useCallback(() => {
+  const pulisci = useCallback(() => {
     setToken(null);
     setTok(null);
     qc.clear();
   }, [qc]);
 
   useEffect(() => {
-    const onLogout = () => esci();
+    const onLogout = () => pulisci();
     window.addEventListener('suite:logout', onLogout);
     return () => window.removeEventListener('suite:logout', onLogout);
-  }, [esci]);
+  }, [pulisci]);
+
+  const esci = useCallback(async () => {
+    try {
+      await api<void>('/auth/logout', { method: 'POST' });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
+    }
+    pulisci();
+  }, [pulisci]);
 
   const entra = useCallback(
     (r: AuthResponse) => {

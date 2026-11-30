@@ -1,6 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { config, type SmtpConfig } from '../config';
+import { opzioniSmtp, smtpLocaleSenzaTls } from '../common/smtp';
 
 export interface Messaggio {
   aziendaId: string;
@@ -25,10 +26,7 @@ export class SmtpMailer extends Mailer {
 
   private autorizzato(aziendaId: string, cfg: SmtpConfig): boolean {
     if (config.mailTenantId) return config.mailTenantId === aziendaId;
-    return process.env.NODE_ENV !== 'production'
-      && ['127.0.0.1', '::1'].includes(config.apiHost)
-      && ['localhost', '127.0.0.1', '::1'].includes(cfg.host)
-      && cfg.port === 1025 && !cfg.user && !cfg.pass;
+    return smtpLocaleSenzaTls(cfg, config.apiHost);
   }
 
   pecDisponibile(aziendaId: string): boolean {
@@ -60,12 +58,7 @@ export class SmtpMailer extends Mailer {
   private transport(key: string, cfg: SmtpConfig): Transporter {
     let t = this.transports.get(key);
     if (!t) {
-      t = nodemailer.createTransport({
-        host: cfg.host,
-        port: cfg.port,
-        secure: cfg.secure,
-        auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
-      });
+      t = nodemailer.createTransport(opzioniSmtp(cfg, config.apiHost));
       this.transports.set(key, t);
     }
     return t;

@@ -2,14 +2,15 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { JwtService } from '@nestjs/jwt';
 import { hash, verify } from '@node-rs/argon2';
 import type { AccettaInvitoInput, AuthResponse, LoginInput, RegisterInput, RuoloAzienda } from '@suite/shared';
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { JwtPayload, SessionUser } from '../common/auth';
 import { pgErrorCode, UNIQUE_VIOLATION } from '../common/pg-errors';
 import { DbService } from '../db/db.service';
-import { aziende, invitiTeam, membri, utenti } from '../db/schema';
+import { aziende, invitiTeam, membri, sessioni, utenti } from '../db/schema';
 import { registraAttivitaTeam } from './attivita-team';
 import { hashInvito } from './invito';
+import { VerificaEmailService } from './verifica-email.service';
 
 @Injectable()
 export class AuthService {
@@ -19,6 +20,7 @@ export class AuthService {
   constructor(
     private readonly dbs: DbService,
     private readonly jwt: JwtService,
+    private readonly verificaEmail: VerificaEmailService,
   ) {}
 
   /** Crea utente e azienda insieme: chi si registra diventa titolare. */
@@ -26,9 +28,10 @@ export class AuthService {
     const passwordHash = await hash(input.password);
     try {
       const { utente, azienda } = await this.dbs.db.transaction(async (tx) => {
+        await this.verificaEmail.consuma(tx, input.email, input.codiceEmail);
         const [utente] = await tx
           .insert(utenti)
-          .values({ email: input.email, passwordHash, nome: input.nome })
+          .values({ email: input.email, passwordHash, nome: input.nome, emailVerificataIl: new Date() })
           .returning();
         const [azienda] = await tx
           .insert(aziende)
@@ -53,6 +56,12 @@ export class AuthService {
       ? await verify(utente.passwordHash, input.password)
       : await verify(await this.dummyHash, input.password).then(() => false);
     if (!utente || !ok) throw new UnauthorizedException('Email o password errate');
+    if (!utente.emailVerificataIl) {
+      await this.dbs.db.transaction(async (tx) => {
+        await this.verificaEmail.consuma(tx, input.email, input.codiceEmail);
+        await tx.update(utenti).set({ emailVerificataIl: new Date() }).where(eq(utenti.id, utente.id));
+      });
+    }
 
     const [membro] = await this.dbs.db
       .select({ azienda: aziende, ruolo: membri.ruolo })
@@ -83,7 +92,7 @@ export class AuthService {
       .innerJoin(aziende, eq(aziende.id, membri.aziendaId))
       .where(and(eq(membri.utenteId, user.utenteId), eq(membri.aziendaId, aziendaId)));
     if (!row) throw new NotFoundException('Azienda non trovata');
-    return this.session(row.utente, row.azienda, row.ruolo);
+    return this.session(row.utente, row.azienda, row.ruolo, user.sessionId);
   }
 
   async accettaInvito(input: AccettaInvitoInput): Promise<AuthResponse> {
@@ -110,8 +119,15 @@ export class AuthService {
         const [riscattato] = await tx.delete(invitiTeam).where(invitoValido).returning({ ruolo: invitiTeam.ruolo });
         if (!riscattato) throw new NotFoundException('Invito non valido, scaduto o già utilizzato');
 
-        if (!utente) {
-          [utente] = await tx.insert(utenti).values({ email: input.email, nome: input.nome!, passwordHash: nuovaPasswordHash! }).returning();
+        if (!utente?.emailVerificataIl) {
+          await this.verificaEmail.consuma(tx, input.email, input.codiceEmail);
+          if (utente) {
+            await tx.update(utenti).set({ emailVerificataIl: new Date() }).where(eq(utenti.id, utente.id));
+          } else {
+            [utente] = await tx.insert(utenti).values({
+              email: input.email, nome: input.nome!, passwordHash: nuovaPasswordHash!, emailVerificataIl: new Date(),
+            }).returning();
+          }
         }
         const utenteId = utente!.id;
         await tx.insert(membri).values({ aziendaId: azienda.id, utenteId, ruolo: riscattato.ruolo }).onConflictDoNothing();
@@ -130,12 +146,26 @@ export class AuthService {
     }
   }
 
+  async logout(user: SessionUser): Promise<void> {
+    if (user.sessionId) {
+      await this.dbs.db.delete(sessioni).where(and(eq(sessioni.id, user.sessionId), eq(sessioni.utenteId, user.utenteId)));
+    }
+  }
+
   private async session(
     utente: typeof utenti.$inferSelect,
     azienda: typeof aziende.$inferSelect,
     ruolo: RuoloAzienda,
+    sessionId?: string,
   ): Promise<AuthResponse> {
-    const payload: JwtPayload = { sub: utente.id, aid: azienda.id };
+    if (!sessionId) {
+      await this.dbs.db.delete(sessioni).where(lt(sessioni.scadeIl, sql`now()`));
+      const [nuova] = await this.dbs.db.insert(sessioni).values({
+        utenteId: utente.id, scadeIl: sql`now() + interval '24 hours'`,
+      }).returning({ id: sessioni.id });
+      sessionId = nuova!.id;
+    }
+    const payload: JwtPayload = { sub: utente.id, aid: azienda.id, sid: sessionId };
     return { token: await this.jwt.signAsync(payload), ...(await this.datiSessione(utente, azienda, ruolo)) };
   }
 

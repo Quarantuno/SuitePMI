@@ -1,3 +1,4 @@
+import { conCodiceEmail } from './codice-email.fixture';
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -23,9 +24,9 @@ afterAll(async () => {
 
 it('registra assenze tra due mesi, impedisce sovrapposizioni e isola le aziende', async () => {
   async function utenza(nome: string) {
-    const risposta = await http.post('/api/auth/register').send({
+    const risposta = await http.post('/api/auth/register').send(await conCodiceEmail({
       email: nome + '@example.test', password: 'password-sicura-1', nome, ragioneSociale: nome, partitaIva: '12345678903',
-    }).expect(201);
+    })).expect(201);
     return { Authorization: 'Bearer ' + (risposta.body as AuthResponse).token };
   }
   const a = await utenza('assenze');
@@ -66,10 +67,10 @@ it('registra assenze tra due mesi, impedisce sovrapposizioni e isola le aziende'
 });
 
 it('registra i permessi a ore nello stesso giorno delle presenze e li riepiloga in minuti', async () => {
-  const sessione = (await http.post('/api/auth/register').send({
+  const sessione = (await http.post('/api/auth/register').send(await conCodiceEmail({
     email: 'permessi-orari@example.test', password: 'password-sicura-1', nome: 'Permessi',
     ragioneSociale: 'Permessi Orari', partitaIva: '12345678903',
-  }).expect(201)).body as AuthResponse;
+  })).expect(201)).body as AuthResponse;
   const auth = { Authorization: 'Bearer ' + sessione.token };
   const scheda: PersonaInput = {
     nome: 'Ada', cognome: 'Rossi', mansione: 'Sviluppo', emailLavoro: null,

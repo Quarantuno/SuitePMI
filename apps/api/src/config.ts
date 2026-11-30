@@ -47,6 +47,7 @@ export const config = {
   authRateLimit: Number(process.env.AUTH_RATE_LIMIT ?? 10),
   /** Email ordinarie. In locale: Mailpit (docker compose), interfaccia su http://localhost:8025 */
   smtp: smtpConfig('SMTP'),
+  authSmtp: process.env.AUTH_SMTP_HOST ? smtpConfig('AUTH_SMTP') : null,
   /** PEC: in produzione è l'SMTP del gestore PEC. Se non configurata, l'invio PEC è disattivato. */
   pec: process.env.PEC_SMTP_HOST ? smtpConfig('PEC_SMTP') : null,
   /** Giro giornaliero dei solleciti automatici: false per disattivarlo su questa istanza. */

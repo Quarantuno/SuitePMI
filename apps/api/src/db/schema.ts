@@ -52,9 +52,26 @@ export const utenti = pgTable('utenti', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  emailVerificataIl: timestamp('email_verificata_il', { withTimezone: true }),
   nome: text('nome').notNull(),
   createdAt: createdAt(),
 });
+
+export const codiciEmail = pgTable('codici_email', {
+  email: text('email').primaryKey(),
+  codiceHash: text('codice_hash').notNull(),
+  scadeIl: timestamp('scade_il', { withTimezone: true }).notNull(),
+}, (t) => [index('codici_email_scade_il_idx').on(t.scadeIl)]);
+
+export const sessioni = pgTable(
+  'sessioni',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    utenteId: uuid('utente_id').notNull().references(() => utenti.id, { onDelete: 'cascade' }),
+    scadeIl: timestamp('scade_il', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('sessioni_scade_il_idx').on(t.scadeIl), index('sessioni_utente_idx').on(t.utenteId)],
+);
 
 export const membri = pgTable(
   'membri',

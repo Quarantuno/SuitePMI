@@ -50,6 +50,7 @@ const sezioni: { titolo: string; voci: { to: string; nome: string; permesso: Per
 function Layout() {
   const { sessione, entra, esci } = useAuth();
   const navigate = useNavigate();
+  const logout = useMutation({ mutationFn: esci });
   const cambiaAzienda = useMutation({
     mutationFn: (aziendaId: string) => api<AuthResponse>('/auth/azienda', { body: { aziendaId } }),
     onSuccess: (r) => {
@@ -123,11 +124,12 @@ function Layout() {
               <strong>{sessione?.utente.nome}</strong>
               <span>{sessione && nomiRuolo[sessione.ruolo]}</span>
             </div>
-            <Button variant="ghost" onClick={esci}>Esci</Button>
+            <Button variant="ghost" disabled={logout.isPending} onClick={() => logout.mutate()}>Esci</Button>
           </div>
         </div>
       </aside>
       <main ref={contenuto} id="contenuto" className="content" tabIndex={-1}>
+        <ErrorBox error={logout.error} />
         <Outlet />
       </main>
     </div>

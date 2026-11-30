@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { TeamController } from './team.controller';
 import { TeamService } from './team.service';
+import { VerificaEmailService } from './verifica-email.service';
 
 @Module({
   imports: [
@@ -19,10 +20,10 @@ import { TeamService } from './team.service';
     JwtModule.register({
       global: true,
       secret: config.jwtSecret,
-      signOptions: { expiresIn: '7d' },
+      signOptions: { expiresIn: '1d' },
     }),
   ],
   controllers: [AuthController, TeamController],
-  providers: [AuthService, TeamService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [AuthService, TeamService, VerificaEmailService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AuthModule {}

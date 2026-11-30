@@ -2,20 +2,21 @@ import { useMutation } from '@tanstack/react-query';
 import type { AuthResponse } from '@suite/shared';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, ApiError } from '../api';
+import { CampoCodiceEmail } from '../CampoCodiceEmail';
 import { useAuth } from '../auth';
 import { Button, ErrorBox, Field, fieldError } from '../ui';
 
 export function Accesso({ modo }: { modo: 'login' | 'registrazione' }) {
   const { entra } = useAuth();
-  const [form, setForm] = useState({ email: '', password: '', nome: '', ragioneSociale: '', partitaIva: '' });
+  const [form, setForm] = useState({ email: '', password: '', codiceEmail: '', nome: '', ragioneSociale: '', partitaIva: '' });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setForm((f) => ({ ...f, [k]: e.target.value, ...(k === 'email' ? { codiceEmail: '' } : {}) }));
 
   const mutation = useMutation({
     mutationFn: () =>
       modo === 'login'
-        ? api<AuthResponse>('/auth/login', { body: { email: form.email, password: form.password } })
+        ? api<AuthResponse>('/auth/login', { body: { email: form.email, password: form.password, codiceEmail: form.codiceEmail || undefined } })
         : api<AuthResponse>('/auth/register', { body: form }),
     onSuccess: entra,
   });
@@ -25,6 +26,7 @@ export function Accesso({ modo }: { modo: 'login' | 'registrazione' }) {
     mutation.mutate();
   };
   const err = mutation.error;
+  const confermaEmail = modo === 'registrazione' || !!form.codiceEmail || (err instanceof ApiError && err.status === 403);
 
   return (
     <div className="auth-page">
@@ -76,6 +78,8 @@ export function Accesso({ modo }: { modo: 'login' | 'registrazione' }) {
           error={fieldError(err, 'password')}
         />
 
+        {confermaEmail && <CampoCodiceEmail key={form.email} email={form.email} codice={form.codiceEmail}
+          onChange={(codiceEmail) => setForm((f) => ({ ...f, codiceEmail }))} />}
         {err && !(err as { errori?: unknown[] }).errori?.length && <ErrorBox error={err} />}
 
         <Button type="submit" disabled={mutation.isPending}>

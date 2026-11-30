@@ -22,7 +22,7 @@ presenze e assenze e prepara il riepilogo mensile per le paghe.
 
 ## Avvio rapido
 
-**Prerequisiti** — Node.js 22+, pnpm 10.28.0 e Docker con Compose.
+**Prerequisiti** — Node.js 22.12+, pnpm 10.28.0 e Docker con Compose.
 
 Avvia Docker Desktop o il servizio Docker. Per una prima installazione, clona
 il repository e lancia l’app.
@@ -37,8 +37,9 @@ pnpm db:migrate     # crea tabelle e policy di sicurezza
 pnpm dev            # API su :3000, web su http://localhost:5173
 ```
 
-Apri [SuitePMI in locale](http://localhost:5173), registra la tua azienda e vai
-su **Fatture → Importa fatture elettroniche**. Per provare con dati di esempio,
+Apri [SuitePMI in locale](http://localhost:5173), registra la tua azienda,
+richiedi il codice di conferma e recuperalo da **Mailpit**. Dopo l’accesso,
+vai su **Fatture → Importa fatture elettroniche**. Per provare con dati di esempio,
 registrati con la partita IVA `12345678903` e importa la
 [fattura XML di prova](apps/api/test/fixtures/fattura-attiva.xml).
 
@@ -368,6 +369,15 @@ le richieste nell'API e descrivono i form nel frontend.
 ### Sicurezza
 
 - Isolamento dei dati tra aziende con Row-Level Security (vedi sopra).
+- Nuovi account e inviti per email richiedono un codice monouso valido
+  15 minuti. Gli account creati prima dell’aggiornamento confermano l’email
+  al primo accesso, dopo aver inserito la password. In locale la verifica usa
+  Mailpit. Negli altri ambienti configura `AUTH_SMTP_HOST`, `AUTH_SMTP_PORT`,
+  `AUTH_SMTP_FROM` e, se necessari, `AUTH_SMTP_USER` e `AUTH_SMTP_PASS`.
+- Le sessioni durano al massimo 24 ore e **Esci** le revoca lato server. Dopo
+  la migrazione alla nuova gestione delle sessioni occorre accedere di nuovo.
+- SMTP e PEC esterni richiedono TLS, anche quando usano STARTTLS sulla porta
+  di invio. Mailpit locale senza credenziali resta disponibile su loopback.
 - Password con Argon2. In produzione imposta `JWT_SECRET` con una chiave casuale di almeno 32 caratteri.
 - PostgreSQL e Mailpit del Compose di sviluppo sono accessibili da loopback.
 - L’identificativo dell’azienda è interno. La partita IVA dichiarata serve ai documenti e non riserva un’azienda sulla piattaforma.
@@ -387,7 +397,9 @@ Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header `Autho
 | Metodo | Percorso | Cosa fa |
 | --- | --- | --- |
 | GET | `/health` | Verifica che l’API risponda. Endpoint pubblico. |
-| POST | `/auth/register` | Crea utente + azienda, restituisce il token |
+| POST | `/auth/codice-email` | Invia un codice monouso all’indirizzo da confermare |
+| POST | `/auth/register` | Crea utente e azienda dopo la verifica dell’email |
+| POST | `/auth/logout` | Revoca la sessione corrente |
 | POST | `/auth/login` | Login |
 | GET | `/auth/me` | Utente, ruolo, azienda corrente e aziende accessibili |
 | POST | `/auth/invito` | Accetta un invito monouso con codice, email e credenziali |

@@ -1,15 +1,30 @@
 import { Body, Controller, Get, Header, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
-import { accettaInvitoSchema, loginSchema, registerSchema, type AccettaInvitoInput, type LoginInput, type RegisterInput } from '@suite/shared';
+import { accettaInvitoSchema, loginSchema, registerSchema, richiestaCodiceEmailSchema, type AccettaInvitoInput, type LoginInput, type RegisterInput } from '@suite/shared';
 import { z } from 'zod';
 import { CurrentUser, Public, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { AuthService } from './auth.service';
+import { VerificaEmailService } from './verifica-email.service';
 
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly verifica: VerificaEmailService) {}
+
+  @Public()
+  @Post('codice-email')
+  @HttpCode(204)
+  inviaCodice(@Body(new ZodPipe(richiestaCodiceEmailSchema)) body: { email: string }) {
+    return this.verifica.inviaCodice(body.email);
+  }
+
+  @SkipThrottle({ auth: true })
+  @Post('logout')
+  @HttpCode(204)
+  logout(@CurrentUser() user: SessionUser) {
+    return this.auth.logout(user);
+  }
 
   @Public()
   @Post('register')
