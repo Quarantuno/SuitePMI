@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { daysBetween } from './date';
 import { isoDate } from './schemas';
 
 export const statiPreventivo = ['bozza', 'inviato', 'accettato', 'rifiutato'] as const;
@@ -53,3 +54,25 @@ export type PreventivoSintesi = Omit<PreventivoInput, 'voci' | 'note'> & {
   totaleCents: number;
 };
 export type Preventivo = PreventivoSintesi & Pick<PreventivoInput, 'voci' | 'note'>;
+
+export type AvvisoValiditaPreventivo = 'in_scadenza' | 'scaduto';
+
+export function avvisoValiditaPreventivo(
+  preventivo: Pick<PreventivoSintesi, 'stato' | 'validoFino'>, oggi: string,
+): AvvisoValiditaPreventivo | null {
+  if (preventivo.stato !== 'inviato' || !preventivo.validoFino) return null;
+  const giorni = daysBetween(oggi, preventivo.validoFino);
+  if (giorni < 0) return 'scaduto';
+  return giorni <= 7 ? 'in_scadenza' : null;
+}
+
+export function copiaDatiPreventivo(preventivo: Preventivo, data: string): PreventivoInput {
+  return {
+    clienteId: preventivo.clienteId,
+    titolo: preventivo.titolo,
+    data,
+    validoFino: null,
+    voci: preventivo.voci.map((voce) => ({ ...voce })),
+    note: preventivo.note,
+  };
+}

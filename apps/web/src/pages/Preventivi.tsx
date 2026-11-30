@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  formatBps, formatData, parseEuroToCents, todayIso, totaliPreventivo,
-  type Controparte, type EsitoPreventivoInput, type Preventivo, type PreventivoInput,
+  avvisoValiditaPreventivo, copiaDatiPreventivo, formatBps, formatData, parseEuroToCents, totaliPreventivo,
+  type AvvisoValiditaPreventivo, type Controparte, type EsitoPreventivoInput, type Preventivo, type PreventivoInput,
   type PreventivoSintesi, type StatoPreventivo, type VocePreventivo,
 } from '@suite/shared';
 import { useRef, useState, type FormEvent } from 'react';
@@ -13,10 +13,29 @@ const stati: Record<StatoPreventivo, string> = {
   bozza: 'Bozza', inviato: 'Inviato', accettato: 'Accettato', rifiutato: 'Rifiutato',
 };
 
+const dataItaliana = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', dateStyle: 'short' });
+const avvisi: Record<AvvisoValiditaPreventivo, string> = { in_scadenza: 'In scadenza', scaduto: 'Scaduto' };
+
+function AvvisoValidita({ avviso }: { avviso: AvvisoValiditaPreventivo | null }) {
+  if (!avviso) return null;
+  return <span className={avviso === 'scaduto' ? 'badge badge-warn' : 'badge badge-info'}>{avvisi[avviso]}</span>;
+}
+
 export function Preventivi() {
   const [stato, setStato] = useState('tutti');
+  const [cerca, setCerca] = useState('');
   const elenco = useQuery({ queryKey: ['preventivi'], queryFn: () => api<PreventivoSintesi[]>('/preventivi') });
-  const visibili = elenco.data?.filter((p) => stato === 'tutti' || p.stato === stato) ?? [];
+  const oggi = dataItaliana.format(new Date());
+  const testo = cerca.trim().toLocaleLowerCase('it');
+  const perScadenza = stato === 'in_scadenza' || stato === 'scaduto';
+  const visibili = (elenco.data ?? []).map((p) => ({ p, avviso: avvisoValiditaPreventivo(p, oggi) }))
+    .filter(({ p, avviso }) =>
+      (stato === 'tutti' || (perScadenza ? avviso === stato : p.stato === stato)) &&
+      [p.titolo, p.cliente.denominazione].some((valore) => valore.toLocaleLowerCase('it').includes(testo)),
+    );
+  if (perScadenza) {
+    visibili.sort((a, b) => (a.p.validoFino ?? '').localeCompare(b.p.validoFino ?? ''));
+  }
 
   return (
     <>
@@ -27,21 +46,26 @@ export function Preventivi() {
       {!!elenco.data?.length && (
         <section className="card">
           <div className="inline-form spaziato">
-            <Select label="Stato" value={stato} onChange={(e) => setStato(e.target.value)}>
+            <Field label="Cerca per titolo o cliente" type="search" value={cerca} onChange={(e) => setCerca(e.target.value)} />
+            <Select label="Stato o validità" value={stato} onChange={(e) => setStato(e.target.value)}>
               <option value="tutti">Tutti</option>
               {Object.entries(stati).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+              <optgroup label="Preventivi inviati">
+                <option value="in_scadenza">In scadenza entro 7 giorni</option>
+                <option value="scaduto">Scaduti</option>
+              </optgroup>
             </Select>
           </div>
-          {visibili.length === 0 ? <Empty title="Nessun preventivo per questo stato" /> : (
+          {visibili.length === 0 ? <Empty title="Nessun preventivo per i filtri selezionati" /> : (
             <Tabella>
               <thead><tr><th>Preventivo</th><th>Cliente</th><th>Data</th><th>Valido fino al</th><th>Stato</th><th className="r">Totale</th></tr></thead>
               <tbody>
-                {visibili.map((p) => (
+                {visibili.map(({ p, avviso }) => (
                   <tr key={p.id}>
                     <td><Link to={p.id}>{p.titolo}</Link></td>
                     <td>{p.cliente.denominazione}</td>
                     <td>{formatData(p.data)}</td>
-                    <td>{p.validoFino ? formatData(p.validoFino) : '—'}</td>
+                    <td>{p.validoFino ? formatData(p.validoFino) : '—'} <AvvisoValidita avviso={avviso} /></td>
                     <td><span className="badge">{stati[p.stato]}</span></td>
                     <td className="r"><Money cents={p.totaleCents} strong /></td>
                   </tr>
@@ -73,6 +97,7 @@ export function PreventivoDettaglio() {
   const pdf = useMutation({ mutationFn: () => scarica('/preventivi/' + id + '/pdf') });
   const p = query.data;
   const totali = p && totaliPreventivo(p.voci);
+  const avviso = p ? avvisoValiditaPreventivo(p, dataItaliana.format(new Date())) : null;
 
   return (
     <>
@@ -84,11 +109,12 @@ export function PreventivoDettaglio() {
         <section className="card">
           <div className="card-row">
             <div>
-              <span className="badge">{stati[p.stato]}</span>
+              <span className="badge">{stati[p.stato]}</span> <AvvisoValidita avviso={avviso} />
               <p className="muted small">{formatData(p.data)}{p.validoFino && ' · Valido fino al ' + formatData(p.validoFino)}</p>
             </div>
             <div className="page-actions">
               <Button variant="secondary" disabled={pdf.isPending} onClick={() => pdf.mutate()}>Scarica PDF</Button>
+              <Link className="btn btn-secondary" to="duplica">Duplica in bozza</Link>
               {p.stato === 'bozza' && (
                 <>
                   <Link className="btn btn-secondary" to="modifica">Modifica bozza</Link>
@@ -130,24 +156,29 @@ export function PreventivoDettaglio() {
   );
 }
 
-export function ModificaPreventivo() {
+export function ModificaPreventivo({ duplica = false }: { duplica?: boolean }) {
   const { id = '' } = useParams();
   const dettaglio = useQuery({ queryKey: ['preventivi', id], queryFn: () => api<Preventivo>('/preventivi/' + id), enabled: !!id });
   const clienti = useQuery({ queryKey: ['controparti'], queryFn: () => api<Controparte[]>('/controparti') });
   const opzioni = clienti.data?.filter((cliente) => cliente.tipo !== 'fornitore') ?? [];
   const p = dettaglio.data;
+  const idBozza = duplica ? undefined : p?.id;
+  const oggi = dataItaliana.format(new Date());
+  const dati = p && duplica ? copiaDatiPreventivo(p, oggi) : p;
 
   return (
     <>
-      <PageHeader title={id ? 'Modifica preventivo' : 'Nuovo preventivo'}
+      <PageHeader title={duplica ? 'Duplica preventivo' : id ? 'Modifica preventivo' : 'Nuovo preventivo'}
+        subtitle={duplica ? p?.titolo : undefined}
         actions={<Link to={id ? '/preventivi/' + id : '/preventivi'}>Annulla</Link>} />
       <ErrorBox error={dettaglio.error ?? clienti.error} />
       {clienti.isPending || (id && dettaglio.isPending) ? <p>Caricamento…</p> : null}
       {clienti.isSuccess && opzioni.length === 0 && (
         <Empty title="Serve un cliente per creare un preventivo"><Link to="/clienti">Vai a Clienti e fornitori</Link></Empty>
       )}
-      {p && p.stato !== 'bozza' ? <Empty title="Il preventivo è già stato inviato" /> : (
-        (!!opzioni.length && (!id || p)) && <ModuloPreventivo key={id || 'nuovo'} preventivo={p} clienti={opzioni} />
+      {p && !duplica && p.stato !== 'bozza' ? <Empty title="Il preventivo è già stato inviato" /> : (
+        (!!opzioni.length && (!id || p)) && <ModuloPreventivo key={(duplica ? 'duplica:' : '') + id}
+          dati={dati} idBozza={idBozza} clienti={opzioni} oggi={oggi} />
       )}
     </>
   );
@@ -155,10 +186,12 @@ export function ModificaPreventivo() {
 
 type RigaModulo = { id: number; descrizione: string; quantita: string; prezzo: string; iva: string };
 
-function ModuloPreventivo({ preventivo, clienti }: { preventivo?: Preventivo; clienti: Controparte[] }) {
+function ModuloPreventivo({ dati, idBozza, clienti, oggi }: {
+  dati?: PreventivoInput; idBozza?: string; clienti: Controparte[]; oggi: string;
+}) {
   const navigate = useNavigate();
   const cache = useQueryClient();
-  const [voci, setVoci] = useState<RigaModulo[]>(() => preventivo?.voci.map((v, id) => ({
+  const [voci, setVoci] = useState<RigaModulo[]>(() => dati?.voci.map((v, id) => ({
     id, descrizione: v.descrizione, quantita: String(v.quantita),
     prezzo: (v.prezzoCents / 100).toFixed(2).replace('.', ','), iva: String(v.ivaBps / 100).replace('.', ','),
   })) ?? [{ id: 0, descrizione: '', quantita: '1', prezzo: '', iva: '22' }]);
@@ -184,8 +217,8 @@ function ModuloPreventivo({ preventivo, clienti }: { preventivo?: Preventivo; cl
         note: String(form.get('note') ?? '').trim() || null,
         voci: righe,
       };
-      return preventivo
-        ? api<Preventivo>('/preventivi/' + preventivo.id, { method: 'PUT', body })
+      return idBozza
+        ? api<Preventivo>('/preventivi/' + idBozza, { method: 'PUT', body })
         : api<Preventivo>('/preventivi', { body });
     },
     onSuccess: async (p) => {
@@ -203,13 +236,13 @@ function ModuloPreventivo({ preventivo, clienti }: { preventivo?: Preventivo; cl
   return (
     <form className="card" onSubmit={submit}>
       <div className="grid-2">
-        <Field label="Titolo" name="titolo" maxLength={160} defaultValue={preventivo?.titolo} required />
-        <Select label="Cliente" name="clienteId" required defaultValue={preventivo?.clienteId ?? ''}>
+        <Field label="Titolo" name="titolo" maxLength={160} defaultValue={dati?.titolo} required />
+        <Select label="Cliente" name="clienteId" required defaultValue={clienti.some((c) => c.id === dati?.clienteId) ? dati?.clienteId : ''}>
           <option value="" disabled>Seleziona un cliente</option>
           {clienti.map((cliente) => <option key={cliente.id} value={cliente.id}>{cliente.denominazione}</option>)}
         </Select>
-        <Field label="Data del preventivo" name="data" type="date" defaultValue={preventivo?.data ?? todayIso()} required />
-        <Field label="Valido fino al" name="validoFino" type="date" defaultValue={preventivo?.validoFino ?? ''} />
+        <Field label="Data del preventivo" name="data" type="date" defaultValue={dati?.data ?? oggi} required />
+        <Field label="Valido fino al" name="validoFino" type="date" defaultValue={dati?.validoFino ?? ''} />
       </div>
       {voci.map((voce) => (
         <fieldset key={voce.id} className="voce-preventivo">
@@ -227,7 +260,7 @@ function ModuloPreventivo({ preventivo, clienti }: { preventivo?: Preventivo; cl
         onClick={() => setVoci([...voci, { id: prossimoId.current++, descrizione: '', quantita: '1', prezzo: '', iva: '22' }])}>Aggiungi voce</Button>
       <label className="field note-preventivo">
         <span className="field-label">Note</span>
-        <textarea name="note" defaultValue={preventivo?.note ?? ''} maxLength={2000} rows={3} />
+        <textarea name="note" defaultValue={dati?.note ?? ''} maxLength={2000} rows={3} />
       </label>
       <ErrorBox error={salva.error} />
       <div className="form-actions"><Button disabled={salva.isPending}>{salva.isPending ? 'Salvataggio…' : 'Salva bozza'}</Button></div>

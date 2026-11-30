@@ -173,6 +173,7 @@ export function App() {
           <Route path="preventivi/nuovo" element={<ModificaPreventivo />} />
           <Route path="preventivi/:id" element={<PreventivoDettaglio />} />
           <Route path="preventivi/:id/modifica" element={<ModificaPreventivo />} />
+          <Route path="preventivi/:id/duplica" element={<ModificaPreventivo duplica />} />
           <Route path="commesse" element={<Commesse />} />
           <Route path="commesse/:id" element={<CommessaDettaglio />} />
           <Route path="commesse/:id/contratti" element={<ContrattiCommessa />} />

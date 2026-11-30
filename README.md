@@ -209,6 +209,14 @@ unitario e aliquota IVA e scarica il PDF. Dopo averlo inviato al cliente,
 registralo come inviato. Quando il cliente accetta, **Accetta e crea commessa**
 apre una commessa per lo stesso cliente, con il totale lordo come budget.
 
+Nell’elenco puoi cercare per titolo o cliente e filtrare le offerte inviate
+in scadenza entro 7 giorni o già scadute. La data **Valido fino al** è inclusa
+e gli avvisi lasciano all’utente la registrazione dell’esito effettivo.
+
+Dal dettaglio usa **Duplica in bozza** per precompilare una nuova offerta con
+cliente, voci e note dell’originale. La data del preventivo riparte da oggi,
+la validità è vuota e la nuova bozza viene creata solo quando la salvi.
+
 ### Commesse
 
 Dalla voce **Commesse**, crea una commessa scegliendo un cliente esistente e
