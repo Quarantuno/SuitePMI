@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  avvisoValiditaPreventivo, copiaDatiPreventivo, formatBps, formatData, parseEuroToCents, totaliPreventivo,
+  avvisoValiditaPreventivo, copiaDatiPreventivo, formatBps, formatData, parseEuroToCents, preventivoDaRicontattare, totaliPreventivo,
   type AvvisoValiditaPreventivo, type Controparte, type EsitoPreventivoInput, type Preventivo, type PreventivoInput,
-  type PreventivoSintesi, type StatoPreventivo, type VocePreventivo,
+  type PreventivoSintesi, type RicontattoPreventivoInput, type StatoPreventivo, type VocePreventivo,
 } from '@suite/shared';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -27,13 +27,15 @@ export function Preventivi() {
   const elenco = useQuery({ queryKey: ['preventivi'], queryFn: () => api<PreventivoSintesi[]>('/preventivi') });
   const oggi = dataItaliana.format(new Date());
   const testo = cerca.trim().toLocaleLowerCase('it');
-  const perScadenza = stato === 'in_scadenza' || stato === 'scaduto';
-  const visibili = (elenco.data ?? []).map((p) => ({ p, avviso: avvisoValiditaPreventivo(p, oggi) }))
-    .filter(({ p, avviso }) =>
-      (stato === 'tutti' || (perScadenza ? avviso === stato : p.stato === stato)) &&
-      [p.titolo, p.cliente.denominazione].some((valore) => valore.toLocaleLowerCase('it').includes(testo)),
-    );
-  if (perScadenza) {
+  const visibili = (elenco.data ?? []).map((p) => ({
+    p, avviso: avvisoValiditaPreventivo(p, oggi), daRicontattare: preventivoDaRicontattare(p, oggi),
+  })).filter(({ p, avviso, daRicontattare }) =>
+    (stato === 'tutti' || p.stato === stato || avviso === stato || (stato === 'da_ricontattare' && daRicontattare)) &&
+    [p.titolo, p.cliente.denominazione].some((valore) => valore.toLocaleLowerCase('it').includes(testo)),
+  );
+  if (stato === 'da_ricontattare') {
+    visibili.sort((a, b) => (a.p.ricontattaIl ?? '').localeCompare(b.p.ricontattaIl ?? ''));
+  } else if (stato === 'in_scadenza' || stato === 'scaduto') {
     visibili.sort((a, b) => (a.p.validoFino ?? '').localeCompare(b.p.validoFino ?? ''));
   }
 
@@ -47,25 +49,30 @@ export function Preventivi() {
         <section className="card">
           <div className="inline-form spaziato">
             <Field label="Cerca per titolo o cliente" type="search" value={cerca} onChange={(e) => setCerca(e.target.value)} />
-            <Select label="Stato o validità" value={stato} onChange={(e) => setStato(e.target.value)}>
+            <Select label="Stato o scadenza" value={stato} onChange={(e) => setStato(e.target.value)}>
               <option value="tutti">Tutti</option>
               {Object.entries(stati).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
               <optgroup label="Preventivi inviati">
                 <option value="in_scadenza">In scadenza entro 7 giorni</option>
                 <option value="scaduto">Scaduti</option>
+                <option value="da_ricontattare">Da ricontattare</option>
               </optgroup>
             </Select>
           </div>
           {visibili.length === 0 ? <Empty title="Nessun preventivo per i filtri selezionati" /> : (
             <Tabella>
-              <thead><tr><th>Preventivo</th><th>Cliente</th><th>Data</th><th>Valido fino al</th><th>Stato</th><th className="r">Totale</th></tr></thead>
+              <thead><tr><th>Preventivo</th><th>Cliente</th><th>Data</th><th>Valido fino al</th><th>Ricontatto</th><th>Stato</th><th className="r">Totale</th></tr></thead>
               <tbody>
-                {visibili.map(({ p, avviso }) => (
+                {visibili.map(({ p, avviso, daRicontattare }) => (
                   <tr key={p.id}>
                     <td><Link to={p.id}>{p.titolo}</Link></td>
                     <td>{p.cliente.denominazione}</td>
                     <td>{formatData(p.data)}</td>
                     <td>{p.validoFino ? formatData(p.validoFino) : '—'} <AvvisoValidita avviso={avviso} /></td>
+                    <td>
+                      {p.stato === 'inviato' && p.ricontattaIl ? formatData(p.ricontattaIl) : '—'}
+                      {daRicontattare && <> <span className="badge badge-warn">Da ricontattare</span></>}
+                    </td>
                     <td><span className="badge">{stati[p.stato]}</span></td>
                     <td className="r"><Money cents={p.totaleCents} strong /></td>
                   </tr>
@@ -152,7 +159,60 @@ export function PreventivoDettaglio() {
           {p.note && <p className="letter-body">{p.note}</p>}
         </section>
       )}
+      {p && (p.stato === 'inviato' || p.ricontattaIl || p.notaRicontatto) && (
+        <RicontattoPreventivo key={p.id} preventivo={p} />
+      )}
     </>
+  );
+}
+
+function RicontattoPreventivo({ preventivo }: { preventivo: Preventivo }) {
+  const cache = useQueryClient();
+  const salva = useMutation({
+    mutationFn: (body: RicontattoPreventivoInput) =>
+      api<Preventivo>('/preventivi/' + preventivo.id + '/ricontatto', { method: 'PUT', body }),
+    onSuccess: async (p) => {
+      cache.setQueryData(['preventivi', p.id], p);
+      await cache.invalidateQueries({ queryKey: ['preventivi'], exact: true });
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    salva.mutate({
+      ricontattaIl: String(form.get('ricontattaIl') ?? '') || null,
+      notaRicontatto: String(form.get('notaRicontatto') ?? '').trim() || null,
+    });
+  }
+
+  return (
+    <section className="card">
+      <h2>Ricontatto</h2>
+      {preventivo.stato === 'inviato' ? (
+        <form onSubmit={submit} onChange={() => { if (salva.isSuccess || salva.isError) salva.reset(); }}>
+          <div className="grid-2">
+            <Field label="Data di ricontatto" type="date" name="ricontattaIl" min={preventivo.data} max="9999-12-31"
+              defaultValue={preventivo.ricontattaIl ?? ''} disabled={salva.isPending} />
+            <label className="field">
+              <span className="field-label">Nota interna</span>
+              <textarea name="notaRicontatto" rows={3} maxLength={1000} defaultValue={preventivo.notaRicontatto ?? ''}
+                disabled={salva.isPending} />
+            </label>
+          </div>
+          <ErrorBox error={salva.error} />
+          <div className="form-actions">
+            {salva.isSuccess && <span role="status">Ricontatto salvato</span>}
+            <Button variant="secondary" disabled={salva.isPending}>Salva ricontatto</Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {preventivo.ricontattaIl && <p>Data di ricontatto {formatData(preventivo.ricontattaIl)}</p>}
+          {preventivo.notaRicontatto && <p className="letter-body">{preventivo.notaRicontatto}</p>}
+        </>
+      )}
+    </section>
   );
 }
 

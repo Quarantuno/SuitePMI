@@ -44,6 +44,12 @@ export const esitoPreventivoSchema = z.object({
   stato: z.enum(['inviato', 'accettato', 'rifiutato']),
 }).strict();
 
+export const ricontattoPreventivoSchema = z.object({
+  ricontattaIl: isoDate.refine((data) => data >= '0001-01-01', 'Indica una data valida').nullable(),
+  notaRicontatto: z.string().trim().min(1).max(1000).nullable(),
+}).strict();
+
+export type RicontattoPreventivoInput = z.infer<typeof ricontattoPreventivoSchema>;
 export type PreventivoInput = z.infer<typeof preventivoSchema>;
 export type EsitoPreventivoInput = z.infer<typeof esitoPreventivoSchema>;
 export type PreventivoSintesi = Omit<PreventivoInput, 'voci' | 'note'> & {
@@ -52,8 +58,17 @@ export type PreventivoSintesi = Omit<PreventivoInput, 'voci' | 'note'> & {
   cliente: { id: string; denominazione: string };
   commessaId: string | null;
   totaleCents: number;
+  ricontattaIl: string | null;
 };
-export type Preventivo = PreventivoSintesi & Pick<PreventivoInput, 'voci' | 'note'>;
+export type Preventivo = PreventivoSintesi & Pick<PreventivoInput, 'voci' | 'note'> & {
+  notaRicontatto: string | null;
+};
+
+export function preventivoDaRicontattare(
+  p: Pick<PreventivoSintesi, 'stato' | 'ricontattaIl'>, oggi: string,
+): boolean {
+  return p.stato === 'inviato' && p.ricontattaIl !== null && p.ricontattaIl <= oggi;
+}
 
 export type AvvisoValiditaPreventivo = 'in_scadenza' | 'scaduto';
 

@@ -3,7 +3,7 @@ import { formatBps, formatData, formatEuro, totaliPreventivo, type Preventivo } 
 import PDFDocument from 'pdfkit';
 
 export function generaPreventivoPdf(
-  preventivo: Preventivo,
+  preventivo: Omit<Preventivo, 'notaRicontatto' | 'ricontattaIl'>,
   azienda: { ragioneSociale: string; partitaIva: string },
 ): Promise<Buffer> {
   verificaTestiPdf(azienda.ragioneSociale, preventivo.cliente.denominazione, preventivo.titolo, preventivo.note,

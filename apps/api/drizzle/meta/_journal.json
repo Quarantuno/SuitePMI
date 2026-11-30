@@ -148,6 +148,13 @@
       "when": 1796034229601,
       "tag": "0020_sessioni_e_verifica_email",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796036452780,
+      "tag": "0021_ricontatto_preventivi",
+      "breakpoints": true
     }
   ]
 }

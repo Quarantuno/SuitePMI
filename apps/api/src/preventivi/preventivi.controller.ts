@@ -1,5 +1,8 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, StreamableFile } from '@nestjs/common';
-import { esitoPreventivoSchema, preventivoSchema, type EsitoPreventivoInput, type PreventivoInput } from '@suite/shared';
+import {
+  esitoPreventivoSchema, preventivoSchema, ricontattoPreventivoSchema,
+  type EsitoPreventivoInput, type PreventivoInput, type RicontattoPreventivoInput,
+} from '@suite/shared';
 import { Accesso, CurrentUser, type SessionUser } from '../common/auth';
 import { ZodPipe } from '../common/zod.pipe';
 import { PreventiviService } from './preventivi.service';
@@ -40,6 +43,15 @@ export class PreventiviController {
     @Body(new ZodPipe(esitoPreventivoSchema)) input: EsitoPreventivoInput,
   ) {
     return this.service.cambiaStato(user.aziendaId, id, input.stato);
+  }
+
+  @Put(':id/ricontatto')
+  aggiornaRicontatto(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(ricontattoPreventivoSchema)) input: RicontattoPreventivoInput,
+  ) {
+    return this.service.aggiornaRicontatto(user.aziendaId, id, input);
   }
 
   @Get(':id/pdf')

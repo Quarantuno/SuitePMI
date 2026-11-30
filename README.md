@@ -238,6 +238,14 @@ Dal dettaglio usa **Duplica in bozza** per precompilare una nuova offerta con
 cliente, voci e note dell’originale. La data del preventivo riparte da oggi,
 la validità è vuota e la nuova bozza viene creata solo quando la salvi.
 
+Per un preventivo inviato, compila **Ricontatto** nel dettaglio. Puoi
+pianificare una data e aggiungere una nota interna. La vista **Da
+ricontattare** elenca le offerte ancora inviate con ricontatto previsto oggi o
+in passato. Per ripianificare, salva una nuova data. Salva il campo data vuoto
+per rimuovere il promemoria. La nota è consultabile nel gestionale e rimane
+disponibile a preventivo chiuso. Il PDF e le copie del preventivo includono
+solo le note commerciali dell’offerta.
+
 ### Commesse
 
 Dalla voce **Commesse**, crea una commessa scegliendo un cliente esistente e
@@ -482,6 +490,7 @@ conferma la disponibilità della casella. Campi e validazioni sono negli
 | GET/POST | `/preventivi` | Elenco e creazione dei preventivi |
 | GET/PUT | `/preventivi/:id` | Dettaglio e modifica della bozza |
 | GET | `/preventivi/:id/pdf` | Scarica il preventivo in PDF |
+| PUT | `/preventivi/:id/ricontatto` | Aggiorna data `ricontattaIl` e `notaRicontatto` interna per un preventivo inviato. I campi accettano `null` |
 | PATCH | `/preventivi/:id/stato` | Registra lo stato e crea la commessa all’accettazione |
 | GET/POST | `/commesse` | Elenco e creazione delle commesse |
 | PATCH | `/commesse/:id` | Modifica nome, budget, ricavo netto previsto, stato e scadenza |

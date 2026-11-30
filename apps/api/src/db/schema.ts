@@ -284,11 +284,15 @@ export const preventivi = pgTable(
     totaleCents: cents('totale_cents').notNull(),
     voci: jsonb('voci').$type<VocePreventivo[]>().notNull(),
     note: text('note'),
+    ricontattaIl: date('ricontatta_il', { mode: 'string' }),
+    notaRicontatto: text('nota_ricontatto'),
   },
   (t) => [
     index('preventivi_azienda_data_idx').on(t.aziendaId, t.data),
     uniqueIndex('preventivi_commessa_idx').on(t.commessaId),
     check('preventivi_validita_coerente', sql`${t.validoFino} >= ${t.data}`),
+    check('preventivi_ricontatto_coerente', sql`${t.ricontattaIl} >= ${t.data}`),
+    check('preventivi_nota_ricontatto_lunghezza', sql`char_length(${t.notaRicontatto}) BETWEEN 1 AND 1000`),
   ],
 );
 

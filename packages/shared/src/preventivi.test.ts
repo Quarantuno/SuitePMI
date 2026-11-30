@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avvisoValiditaPreventivo, copiaDatiPreventivo, preventivoSchema, type Preventivo } from './preventivi';
+import { avvisoValiditaPreventivo, copiaDatiPreventivo, preventivoDaRicontattare, preventivoSchema, type Preventivo } from './preventivi';
 
 describe('avvisi di validità dei preventivi', () => {
   it.each([
@@ -30,6 +30,8 @@ it('prepara una nuova offerta senza trasferire scadenza, esito o commessa', () =
     voci: [{ descrizione: 'Consulenza', quantita: 3, prezzoCents: 50_000, ivaBps: 2200 }],
     note: 'Consegna concordata',
     totaleCents: 183_000,
+    ricontattaIl: '2026-12-01',
+    notaRicontatto: 'Nota interna di prova',
   };
   const copia = copiaDatiPreventivo(originale, '2027-01-04');
   expect(preventivoSchema.parse(copia)).toEqual({
@@ -39,4 +41,13 @@ it('prepara una nuova offerta senza trasferire scadenza, esito o commessa', () =
   copia.voci[0]!.prezzoCents = 1;
   expect(originale.voci[0]!.prezzoCents).toBe(50_000);
   expect(originale.validoFino).toBe('2026-12-02');
+});
+
+it('include tra i ricontatti solo le offerte inviate con data entro oggi', () => {
+  const oggi = '2026-12-01';
+  expect(preventivoDaRicontattare({ stato: 'inviato', ricontattaIl: '2026-11-30' }, oggi)).toBe(true);
+  expect(preventivoDaRicontattare({ stato: 'inviato', ricontattaIl: oggi }, oggi)).toBe(true);
+  expect(preventivoDaRicontattare({ stato: 'inviato', ricontattaIl: '2026-12-02' }, oggi)).toBe(false);
+  expect(preventivoDaRicontattare({ stato: 'inviato', ricontattaIl: null }, oggi)).toBe(false);
+  expect(preventivoDaRicontattare({ stato: 'accettato', ricontattaIl: oggi }, oggi)).toBe(false);
 });

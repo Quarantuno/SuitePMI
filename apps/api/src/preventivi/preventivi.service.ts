@@ -1,5 +1,5 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { totaliPreventivo, type EsitoPreventivoInput, type Preventivo, type PreventivoInput, type PreventivoSintesi } from '@suite/shared';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { totaliPreventivo, type EsitoPreventivoInput, type Preventivo, type PreventivoInput, type PreventivoSintesi, type RicontattoPreventivoInput } from '@suite/shared';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import { CommesseService } from '../commesse/commesse.service';
 import { DbService, type Tx } from '../db/db.service';
@@ -15,6 +15,7 @@ const sintesi = {
   stato: preventivi.stato,
   commessaId: preventivi.commessaId,
   totaleCents: preventivi.totaleCents,
+  ricontattaIl: preventivi.ricontattaIl,
   cliente: { id: controparti.id, denominazione: controparti.denominazione },
 };
 
@@ -76,9 +77,21 @@ export class PreventiviService {
     });
   }
 
+  aggiornaRicontatto(aziendaId: string, id: string, input: RicontattoPreventivoInput): Promise<Preventivo> {
+    return this.db.withTenant(aziendaId, async (tx) => {
+      const attuale = await this.blocca(tx, id);
+      if (attuale.stato !== 'inviato') throw new ConflictException('Il ricontatto è modificabile solo per i preventivi inviati');
+      if (input.ricontattaIl && input.ricontattaIl < attuale.data) {
+        throw new BadRequestException('La data di ricontatto deve essere uguale o successiva alla data del preventivo');
+      }
+      await tx.update(preventivi).set(input).where(eq(preventivi.id, id));
+      return this.dettaglio(tx, id);
+    });
+  }
+
   async pdf(aziendaId: string, id: string): Promise<Buffer> {
     const dati = await this.db.withTenant(aziendaId, async (tx) => {
-      const preventivo = await this.dettaglio(tx, id);
+      const { notaRicontatto: _notaInterna, ricontattaIl: _ricontatto, ...preventivo } = await this.dettaglio(tx, id);
       const [azienda] = await tx.select({
         ragioneSociale: aziende.ragioneSociale, partitaIva: aziende.partitaIva,
       }).from(aziende).where(eq(aziende.id, aziendaId));
@@ -101,7 +114,9 @@ export class PreventiviService {
   }
 
   private async dettaglio(tx: Tx, id: string): Promise<Preventivo> {
-    const [record] = await tx.select({ ...sintesi, voci: preventivi.voci, note: preventivi.note })
+    const [record] = await tx.select({
+      ...sintesi, voci: preventivi.voci, note: preventivi.note, notaRicontatto: preventivi.notaRicontatto,
+    })
       .from(preventivi).innerJoin(controparti, eq(preventivi.clienteId, controparti.id))
       .where(eq(preventivi.id, id));
     if (!record) throw new NotFoundException('Preventivo non trovato');
