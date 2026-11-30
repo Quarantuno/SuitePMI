@@ -6,7 +6,7 @@ Importa le fatture elettroniche, segui incassi e cassa, trasforma i preventivi
 accettati in commesse e controlla la marginalità. Gestisci l’organico, registra
 presenze e assenze e prepara il riepilogo mensile per le paghe.
 
-[Avvio rapido](#avvio-rapido) · [Configurare il team](#configurare-il-team) · [Guida ai moduli](#guida-ai-moduli) · [Sviluppo](#sviluppo) · [API](#api) · [Sito di documentazione](https://quarantuno.github.io/SuitePMI/)
+[Avvio rapido](#avvio-rapido) · [Accesso e verifica email](#accesso-e-verifica-email) · [Configurare il team](#configurare-il-team) · [Guida ai moduli](#guida-ai-moduli) · [Configurazione di produzione](#configurazione-di-produzione) · [Sviluppo](#sviluppo) · [API](#api) · [Sito di documentazione](https://quarantuno.github.io/SuitePMI/)
 
 ## Cosa puoi fare
 
@@ -22,7 +22,8 @@ presenze e assenze e prepara il riepilogo mensile per le paghe.
 
 ## Avvio rapido
 
-**Prerequisiti** — Node.js 22.12+, pnpm 10.28.0 e Docker con Compose.
+Servono Node.js 22.12 o successivo della serie 22, oppure Node.js 24 o
+successivo, pnpm 10.28.0 e Docker con Compose.
 
 Avvia Docker Desktop o il servizio Docker. Per una prima installazione, clona
 il repository e lancia l’app.
@@ -37,11 +38,10 @@ pnpm db:migrate     # crea tabelle e policy di sicurezza
 pnpm dev            # API su :3000, web su http://localhost:5173
 ```
 
-Apri [SuitePMI in locale](http://localhost:5173), registra la tua azienda,
-richiedi il codice di conferma e recuperalo da **Mailpit**. Dopo l’accesso,
-vai su **Fatture → Importa fatture elettroniche**. Per provare con dati di esempio,
-registrati con la partita IVA `12345678903` e importa la
-[fattura XML di prova](apps/api/test/fixtures/fattura-attiva.xml).
+Apri [SuitePMI in locale](http://localhost:5173) e segui
+[Accesso e verifica email](#accesso-e-verifica-email). Per provare l’importazione
+dalla pagina **Fatture**, registra l’azienda con partita IVA `12345678903` e usa
+la [fattura XML di prova](apps/api/test/fixtures/fattura-attiva.xml).
 
 | Servizio | Indirizzo locale |
 | --- | --- |
@@ -63,7 +63,24 @@ pnpm db:migrate
 pnpm dev
 ```
 
+Se PostgreSQL è appena partito e la migrazione segnala un errore di connessione,
+controlla che `docker compose exec db pg_isready -U postgres -d suite`
+indichi che accetta connessioni, poi ripeti `pnpm db:migrate`.
 Per fermare anche PostgreSQL e Mailpit, usa `pnpm db:down`.
+
+## Accesso e verifica email
+
+1. Apri **Registrati** e inserisci i dati dell’azienda e il tuo indirizzo email.
+2. Seleziona **Invia codice via email**. In locale trovi il messaggio
+   **Codice di verifica SuitePMI** in [Mailpit](http://localhost:8025).
+3. Incolla il codice nel campo **Codice ricevuto via email** e scegli
+   **Crea account**. Si apre **Team**.
+
+Il codice si usa una volta e scade dopo 15 minuti. Se hai già richiesto un
+codice ancora valido, usa quello ricevuto. Al primo accesso dopo l’aggiornamento
+alla verifica email, inserisci la password abituale e completa la conferma
+quando l’app la richiede. Le sessioni durano al massimo 24 ore e **Esci**
+revoca la sessione corrente sul server.
 
 ## Configurare il team
 
@@ -82,9 +99,12 @@ sostituisce quello precedente.
 | **IT** | Rubrica degli account aziendali in sola lettura. |
 | **Amministrazione** | Clienti e fornitori, fatture, incassi, solleciti e cassa. |
 
-Chi riceve l’invito usa l’email a cui è destinato. Può scegliere una password
-per creare un account oppure usare quella dell’account SuitePMI esistente. Chi
-appartiene a più aziende può cambiare azienda dal menu laterale.
+Chi riceve l’invito apre il link e usa l’email a cui è destinato. Per creare
+un account inserisce nome, password e il codice di verifica ricevuto su
+quell’indirizzo. Se ha già un account, seleziona **Ho già un account SuitePMI**
+e usa la propria password. La conferma email compare anche per un account
+esistente che deve ancora verificarla. Chi appartiene a più aziende può
+cambiare azienda dal menu laterale.
 
 Da **Team** puoi spostare un membro operativo in un altro ruolo o revocargli
 l’accesso. La modifica vale anche per le sessioni già avviate.
@@ -289,6 +309,27 @@ Il riepilogo può essere usato per trasmettere le presenze a chi elabora le pagh
 Il calcolo contributivo e fiscale e la produzione dei cedolini ufficiali
 richiedono un motore paghe o un’integrazione dedicata.
 
+## Configurazione di produzione
+
+La [guida alla configurazione](https://quarantuno.github.io/SuitePMI/#produzione)
+descrive il proxy HTTPS, le connessioni al database, i codici email e i
+solleciti. Parti dalle variabili in [`.env.example`](.env.example).
+
+- **Applicazione.** Servi `apps/web/dist` con il fallback a `index.html` per
+  le rotte della webapp e inoltra `/api` all’API. Imposta `WEB_ORIGIN` con
+  l’origine pubblica del frontend.
+- **Database.** Usa `DATABASE_URL` per il ruolo applicativo `suite_app` e
+  `DATABASE_ADMIN_URL` per applicare le migrazioni con il proprietario delle
+  tabelle. Prima di aggiornare una base esistente, esegui un backup e
+  applica `pnpm db:migrate` prima dell’avvio della nuova versione.
+- **Accesso.** Configura `JWT_SECRET` e il trasporto `AUTH_SMTP_*` per i codici
+  degli account. Dopo l’aggiornamento delle sessioni gli account già
+  registrati devono accedere di nuovo e confermare l’email.
+- **Solleciti.** I trasporti `SMTP_*` e `PEC_SMTP_*` sono distinti da quelli
+  dei codici di verifica. Per l’invio fuori da Mailpit serve `MAIL_TENANT_ID`
+  dell’azienda autorizzata. I server esterni devono supportare TLS implicito
+  o STARTTLS.
+
 ## Sviluppo
 
 `main` è il branch stabile. Gli aggiornamenti in lavorazione arrivano su
@@ -327,7 +368,7 @@ apps/
     src/
       db/              schema Drizzle, connessione, withTenant()
       common/          guard JWT, validazione Zod, errori Postgres
-      auth/            registrazione, login, /me
+      auth/            verifica email, sessioni, team e inviti
       controparti/     clienti e fornitori
       fatture/         fatture, rate, pagamenti, parser FatturaPA, estrazione .p7m
       incassi/         crediti scaduti con interessi e indennizzi
@@ -348,12 +389,12 @@ docs/                  sito statico della documentazione
 
 ### Architettura
 
-**Multi-tenant con Row-Level Security.** Ogni tabella di business ha `azienda_id`.
-L'API si collega a Postgres con il ruolo `suite_app`, che non possiede le tabelle:
-per questo le policy RLS valgono sempre. Ogni richiesta gira dentro
-`DbService.withTenant(aziendaId, tx => ...)`, che imposta `app.azienda_id` per la
-transazione. Anche un bug nel codice (una `where` dimenticata) non espone i dati
-di un'altra azienda: il test e2e lo verifica.
+**Multi-tenant con Row-Level Security.** Le tabelle operative con `azienda_id`
+usano policy PostgreSQL. Il ruolo `suite_app` è soggetto alle policy e
+`DbService.withTenant` imposta `app.azienda_id` per la transazione.
+Il guard verifica la sessione, l’iscrizione all’azienda e i permessi della
+rotta. Anagrafiche di accesso, appartenenze e sessioni usano query esplicite
+con i rispettivi identificatori. I test end-to-end verificano l’isolamento.
 
 Le migrazioni girano invece con l'utente `postgres` (`DATABASE_ADMIN_URL`).
 
@@ -381,9 +422,10 @@ le richieste nell'API e descrivono i form nel frontend.
 - Password con Argon2. In produzione imposta `JWT_SECRET` con una chiave casuale di almeno 32 caratteri.
 - PostgreSQL e Mailpit del Compose di sviluppo sono accessibili da loopback.
 - L’identificativo dell’azienda è interno. La partita IVA dichiarata serve ai documenti e non riserva un’azienda sulla piattaforma.
-- Limite di **10 tentativi al minuto per IP** su login e registrazione (`AUTH_RATE_LIMIT`).
-  In produzione dietro un proxy imposta `TRUST_PROXY=true`, altrimenti tutti gli utenti
-  sembrano lo stesso IP.
+- Il valore predefinito di `AUTH_RATE_LIMIT` è 10 richieste al minuto per IP
+  sulle rotte di accesso soggette al limite, tra cui login, registrazione
+  e richiesta del codice. `TRUST_PROXY=true` configura un solo hop fidato
+  per un’API raggiungibile esclusivamente attraverso il proxy previsto.
 - Header di sicurezza HTTP con `helmet`.
 - Pagamenti e note di credito bloccano le rate (`SELECT … FOR UPDATE`): due incassi
   registrati nello stesso istante non possono superare l'importo della rata.
@@ -392,7 +434,17 @@ le richieste nell'API e descrivono i form nel frontend.
 
 ## API
 
-Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header `Authorization: Bearer <token>`.
+Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header
+`Authorization: Bearer <token>`.
+
+Invia `{ "email": "utente@example.test" }` a `/auth/codice-email`. La risposta
+è `204` e il codice arriva via email. Usa `codiceEmail` nel JSON di
+registrazione. È richiesto anche per il primo login di un account ancora da
+verificare e per chi accetta un invito senza un’email già verificata.
+In `/auth/invito`, `codice` identifica l’invito, mentre `codiceEmail`
+conferma la disponibilità della casella. Campi e validazioni sono negli
+[schemi di accesso](packages/shared/src/schemas.ts) e del
+[team](packages/shared/src/team.ts).
 
 | Metodo | Percorso | Cosa fa |
 | --- | --- | --- |
@@ -423,6 +475,7 @@ Gli endpoint hanno prefisso `/api`. Per quelli protetti, invia l’header `Autho
 | GET/DELETE | `/solleciti/:id` | Dettaglio ed eliminazione (solo bozze) |
 | GET | `/solleciti/:id/pdf` | Lettera in PDF |
 | POST | `/solleciti/:id/invia` | Invio email/PEC o registrazione di un invio manuale |
+| POST | `/solleciti/:id/riapri` | Riapre una bozza con esito incerto dopo la verifica della mancata consegna |
 | GET | `/solleciti/automatici/piano` | Cosa partirebbe oggi con i solleciti automatici, e perché |
 | POST | `/solleciti/automatici/esegui` | Esegue subito il giro di oggi |
 | GET | `/cassa/previsione?settimane=13&includiCreditiScaduti=false` | Previsione di cassa e scadenzario |

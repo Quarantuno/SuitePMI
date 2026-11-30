@@ -17,6 +17,7 @@
   <div class="pagina">
     <nav aria-label="Indice della documentazione">
       <a href="#avvio">Avvio rapido</a>
+      <a href="#accesso">Accesso e verifica email</a>
       <a href="#team">Configurare il team</a>
       <a href="#fatture">Fatture e incassi</a>
       <a href="#solleciti">Solleciti</a>
@@ -25,6 +26,7 @@
       <a href="#commesse">Commesse e contratti</a>
       <a href="#personale">Personale</a>
       <a href="#preparazione-paghe">Preparazione paghe</a>
+      <a href="#produzione">Configurazione di produzione</a>
       <a href="#sviluppo">Sviluppo e API</a>
     </nav>
 
@@ -37,7 +39,7 @@
 
       <section id="avvio">
         <h2>Avvio rapido</h2>
-        <p>Servono Node.js 22.12 o successivo, pnpm 10.28.0 e Docker con Compose. Avvia Docker, poi clona il branch stabile.</p>
+        <p>Servono Node.js 22.12 o successivo della serie 22, oppure Node.js 24 o successivo, pnpm 10.28.0 e Docker con Compose. Avvia Docker, poi clona il branch stabile.</p>
         <pre><code>git clone --branch main https://github.com/Quarantuno/SuitePMI.git
 cd SuitePMI
 pnpm install --frozen-lockfile
@@ -45,7 +47,12 @@ pnpm install --frozen-lockfile
 pnpm db:up
 pnpm db:migrate
 pnpm dev</code></pre>
-        <p>Apri <a href="http://localhost:5173">l’applicazione locale</a> e registra l’azienda. Richiedi il codice di conferma dalla pagina di registrazione e recuperalo in <a href="http://localhost:8025">Mailpit</a>. Per provare l’import con dati di esempio, usa la partita IVA <code>12345678903</code> e carica la <a href="https://github.com/Quarantuno/SuitePMI/blob/main/apps/api/test/fixtures/fattura-attiva.xml">fattura XML di prova</a>.</p>
+        <ul>
+          <li><a href="http://localhost:5173">SuitePMI</a> per accedere all’applicazione.</li>
+          <li><a href="http://localhost:8025">Mailpit</a> per leggere codici email e messaggi di prova.</li>
+          <li><a href="http://localhost:3000/api/health">Verifica API</a> per controllare che NestJS risponda.</li>
+        </ul>
+        <p>Per provare l’import con dati di esempio, registra l’azienda con partita IVA <code>12345678903</code> e carica la <a href="https://github.com/Quarantuno/SuitePMI/blob/main/apps/api/test/fixtures/fattura-attiva.xml">fattura XML di prova</a>.</p>
         <h3>Aggiornare un’installazione esistente</h3>
         <p>Ferma l’app con <kbd>Ctrl+C</kbd>. Dalla radice del clone già esistente, aggiorna il ramo stabile e applica le migrazioni al database locale.</p>
         <pre><code>git switch main
@@ -54,7 +61,18 @@ pnpm install --frozen-lockfile
 pnpm db:up
 pnpm db:migrate
 pnpm dev</code></pre>
-        <p>Per fermare anche PostgreSQL e Mailpit, esegui <code>pnpm db:down</code>.</p>
+        <p>Se la migrazione fallisce subito dopo l’avvio con un errore di connessione, controlla che <code>docker compose exec db pg_isready -U postgres -d suite</code> indichi che PostgreSQL accetta connessioni, poi ripeti <code>pnpm db:migrate</code>. Per fermare anche PostgreSQL e Mailpit, usa <code>pnpm db:down</code>.</p>
+      </section>
+
+      <section id="accesso">
+        <h2>Accesso e verifica email</h2>
+        <ol>
+          <li>In <strong>Registrati</strong> inserisci i dati dell’azienda e la tua email.</li>
+          <li>Seleziona <strong>Invia codice via email</strong>. Cerca il messaggio <strong>Codice di verifica SuitePMI</strong> in <a href="http://localhost:8025">Mailpit</a> se lavori in locale, oppure nella casella usata per la registrazione.</li>
+          <li>Incolla il codice nel campo <strong>Codice ricevuto via email</strong> e scegli <strong>Crea account</strong>. Si apre la pagina <a href="#team">Team</a>.</li>
+        </ol>
+        <p>Il codice è monouso e resta valido per 15 minuti. Se hai già richiesto un codice ancora valido, usa quello ricevuto. Se il messaggio non arriva in locale, verifica che <code>docker compose ps</code> mostri il servizio <code>mail</code> avviato e che l’indirizzo nel modulo sia corretto.</p>
+        <p>Gli account esistenti confermano l’indirizzo quando l’app lo chiede dopo la password. La sessione dura al massimo 24 ore. Il pulsante <strong>Esci</strong> revoca la sessione corrente sul server.</p>
       </section>
 
       <section id="team">
@@ -66,6 +84,7 @@ pnpm dev</code></pre>
           <li><strong>IT</strong> può consultare la rubrica degli account aziendali.</li>
           <li><strong>Amministrazione</strong> gestisce clienti, fornitori, fatture, incassi, solleciti e cassa.</li>
         </ul>
+        <p>Il destinatario apre il link e usa la stessa email dell’invito. Un nuovo account deve confermare la casella con il codice email. Chi ha già un account seleziona <strong>Ho già un account SuitePMI</strong> e usa la propria password.</p>
         <p>Titolare e amministratori possono aggiornare i ruoli operativi e revocare accessi. In <strong>Attività del team</strong> consultano lo storico di inviti, cambi di ruolo e revoche. Chi appartiene a più aziende può scegliere quella attiva dal menu laterale.</p>
       </section>
 
@@ -122,7 +141,7 @@ pnpm dev</code></pre>
 
       <section id="preparazione-paghe">
         <h2>Preparazione paghe</h2>
-        <p>Da <strong>Personale → Preparazione paghe</strong> scegli il mese di competenza. Il <strong>Riepilogo mensile</strong> mostra tutte le persone in organico almeno un giorno del mese, anche senza prospetti. Include le ore ordinarie e straordinarie registrate, i giorni con presenza e i giorni di calendario di ferie e permesso e la durata dei permessi a ore compresi nel mese.</p>
+        <p>Da <strong>Personale → Preparazione paghe</strong> scegli il mese di competenza. Il <strong>Riepilogo mensile</strong> include ogni persona in organico almeno un giorno del mese, anche senza prospetto. Mostra le ore lavorate, i giorni con presenza, le assenze a giornata intera in giorni di calendario e la durata dei permessi a ore.</p>
         <ul>
           <li><strong>Esporta riepilogo CSV</strong> scarica i dati mensili da passare a chi elabora le paghe. Le ore sono espresse in minuti e le celle sono vuote per chi non ha registrazioni di presenza.</li>
           <li><strong>Nuovo prospetto</strong> registra un prospetto interno partendo dagli importi di lordo, competenze, contributi, ritenute e trattenute che inserisci. SuitePMI calcola il saldo e consente di scaricare il <strong>PDF interno</strong> della persona o di usare <strong>Esporta prospetti CSV</strong> per i prospetti del mese.</li>
@@ -130,10 +149,27 @@ pnpm dev</code></pre>
         <p>Il calcolo fiscale e contributivo e la produzione dei cedolini ufficiali richiedono un motore paghe o un’integrazione dedicata.</p>
       </section>
 
+      <section id="produzione">
+        <h2>Configurazione di produzione</h2>
+        <p>Configura i servizi e le variabili prima di applicare le migrazioni e avviare l’API. Il file <a href="https://github.com/Quarantuno/SuitePMI/blob/main/.env.example"><code>.env.example</code></a> contiene i valori di sviluppo e i nomi delle variabili.</p>
+        <dl class="configurazione">
+          <dt>Frontend e proxy HTTPS</dt>
+          <dd>Servi <code>apps/web/dist</code>, riscrivi le rotte della webapp verso <code>index.html</code> e inoltra <code>/api</code> a NestJS. Imposta <code>WEB_ORIGIN</code> con l’origine pubblica del frontend. Usa <code>TRUST_PROXY=true</code> quando l’API è raggiungibile solo attraverso un singolo proxy fidato.</dd>
+          <dt>PostgreSQL e sessioni</dt>
+          <dd>Configura <code>DATABASE_URL</code> con il ruolo applicativo <code>suite_app</code> e <code>DATABASE_ADMIN_URL</code> con il proprietario delle tabelle per le migrazioni. Mantieni un backup prima di eseguire <code>pnpm db:migrate</code>. Genera <code>JWT_SECRET</code> con <code>openssl rand -hex 32</code> e usa lo stesso valore su tutte le istanze dell’API.</dd>
+          <dt>Email di verifica degli account</dt>
+          <dd>Imposta <code>AUTH_SMTP_HOST</code>, <code>AUTH_SMTP_PORT</code>, <code>AUTH_SMTP_FROM</code> e le credenziali richieste dal provider. Per TLS implicito usa <code>AUTH_SMTP_SECURE=true</code>. Con <code>false</code> il server deve supportare STARTTLS. Prova l’invio di un codice al primo accesso dopo il rilascio.</dd>
+          <dt>Email e PEC dei solleciti</dt>
+          <dd>Configura <code>SMTP_*</code> e <code>PEC_SMTP_*</code> per l’azienda identificata da <code>MAIL_TENANT_ID</code>. Questi trasporti usano TLS. Se ci sono più istanze dell’API, abilita <code>SOLLECITI_AUTO_SCHEDULER</code> su una sola istanza.</dd>
+        </dl>
+        <p>L’aggiornamento che introduce la verifica email chiude le sessioni precedenti. Gli utenti accedono di nuovo con la password abituale e confermano la propria email.</p>
+      </section>
+
       <section id="sviluppo">
         <h2>Sviluppo e API</h2>
         <p>Il monorepo contiene il frontend React, l’API NestJS e gli schemi TypeScript condivisi. Con PostgreSQL avviato, puoi eseguire build, controllo dei tipi e test dalla radice.</p>
-        <pre><code>pnpm build
+        <pre><code>pnpm db:up
+pnpm build
 pnpm typecheck
 pnpm test</code></pre>
         <p>I test di integrazione usano il database separato <code>suite_test</code>. Il riferimento API elenca anche le rotte per contratti, presenze e riepiloghi paghe. <a href="https://github.com/Quarantuno/SuitePMI#api">Riferimento API</a>.</p>

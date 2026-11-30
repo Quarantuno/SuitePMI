@@ -99,6 +99,11 @@ pre {
 }
 code { font-family: ui-monospace, monospace; }
 
+.configurazione { max-width: 68ch; }
+.configurazione dt { color: var(--inchiostro); font-weight: 700; }
+.configurazione dd { margin: .2rem 0 1rem; }
+.configurazione code { overflow-wrap: anywhere; }
+
 @media (max-width: 48rem) {
   .pagina { grid-template-columns: minmax(0, 1fr); padding-top: 1.25rem; }
   nav { position: static; display: flex; flex-wrap: wrap; gap: .15rem 1.15rem; }
