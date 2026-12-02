@@ -132,3 +132,51 @@ it('collega fatture, distingue incassi e storni e registra i costi della commess
   await collega(commessa, false).expect(204);
   expect((await http.get(rotta).set(a).expect(200)).body.collegate).toEqual([]);
 });
+
+it('gestisce le attività nel perimetro della commessa e della sua azienda', async () => {
+  async function registra(nome: string) {
+    const res = await http.post('/api/auth/register')
+      .send(await conCodiceEmail({ email: nome + '@test.it', password: 'password-sicura-1', nome, ragioneSociale: nome, partitaIva: '56789012343' }))
+      .expect(201);
+    return auth(res.body);
+  }
+
+  const a = await registra('attivita-commessa');
+  const b = await registra('attivita-commessa-esterna');
+  const clienteId = (await http.post('/api/controparti').set(a)
+    .send({ tipo: 'cliente', denominazione: 'Cliente attività' }).expect(201)).body.id;
+  const creaCommessa = async (nome: string) => (await http.post('/api/commesse').set(a)
+    .send({ clienteId, nome, budgetCents: 0 }).expect(201)).body.id as string;
+  const commessaId = await creaCommessa('Progetto attività');
+  const altraCommessaId = await creaCommessa('Altro progetto');
+  const base = '/api/commesse/' + commessaId + '/attivita';
+  const baseAltra = '/api/commesse/' + altraCommessaId + '/attivita';
+  const dati = { titolo: '  Verifica requisiti  ', descrizione: 'Rivedere la richiesta', scadenza: '2026-02-24', stato: 'da_fare' };
+  const elenco = async () => (await http.get(base).set(a).expect(200)).body;
+
+  expect(await elenco()).toEqual([]);
+  await http.post(base).set(a).send({ ...dati, scadenza: '2026-02-30' }).expect(400);
+  const prima = (await http.post(base).set(a).send(dati).expect(201)).body;
+  expect(prima).toMatchObject({ ...dati, titolo: 'Verifica requisiti' });
+  const seconda = (await http.post(base).set(a).send({ titolo: 'Consegna', stato: 'in_corso' }).expect(201)).body;
+  expect(seconda).toMatchObject({ descrizione: null, scadenza: null });
+  expect(await elenco()).toEqual([prima, seconda]);
+
+  const rotta = base + '/' + prima.id;
+  const modifica = (body: object) => http.patch(rotta).set(a).send(body);
+  await modifica({}).expect(400);
+  await modifica({ stato: 'completata' }).expect(200);
+  expect(await elenco()).toEqual([seconda, { ...prima, stato: 'completata' }]);
+  await modifica({ stato: 'da_fare', descrizione: null, scadenza: null }).expect(200);
+
+  expect((await http.get(baseAltra).set(a).expect(200)).body).toEqual([]);
+  await http.patch(baseAltra + '/' + prima.id).set(a).send({ titolo: 'Altro' }).expect(404);
+  await http.delete(baseAltra + '/' + prima.id).set(a).expect(404);
+  await http.get(base).set(b).expect(404);
+  await http.post(base).set(b).send(dati).expect(404);
+  await http.patch(rotta).set(b).send({ titolo: 'Altro' }).expect(404);
+  await http.delete(rotta).set(b).expect(404);
+
+  await http.delete(rotta).set(a).expect(204);
+  expect(await elenco()).toEqual([seconda]);
+});

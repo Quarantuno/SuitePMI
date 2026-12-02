@@ -1,10 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import {
+  aggiornaAttivitaCommessaSchema,
   aggiornaCommessaSchema,
+  attivitaCommessaSchema,
   collegamentoCommessaSchema,
   commessaSchema,
   costoCommessaSchema,
+  type AggiornaAttivitaCommessaInput,
   type AggiornaCommessaInput,
+  type AttivitaCommessaInput,
   type CollegamentoCommessaInput,
   type CommessaInput,
   type CostoCommessaInput,
@@ -41,6 +45,40 @@ export class CommesseController {
   @Get(':id/fatture')
   fatture(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.documenti(user.aziendaId, id);
+  }
+
+  @Get(':id/attivita')
+  attivita(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.attivita(user.aziendaId, id);
+  }
+
+  @Post(':id/attivita')
+  creaAttivita(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(attivitaCommessaSchema)) input: AttivitaCommessaInput,
+  ) {
+    return this.service.creaAttivita(user.aziendaId, id, input);
+  }
+
+  @Patch(':id/attivita/:attivitaId')
+  aggiornaAttivita(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attivitaId', ParseUUIDPipe) attivitaId: string,
+    @Body(new ZodPipe(aggiornaAttivitaCommessaSchema)) input: AggiornaAttivitaCommessaInput,
+  ) {
+    return this.service.aggiornaAttivita(user.aziendaId, id, attivitaId, input);
+  }
+
+  @Delete(':id/attivita/:attivitaId')
+  @HttpCode(204)
+  eliminaAttivita(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attivitaId', ParseUUIDPipe) attivitaId: string,
+  ) {
+    return this.service.eliminaAttivita(user.aziendaId, id, attivitaId);
   }
 
   @Get(':id/costi')

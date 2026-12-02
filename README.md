@@ -256,6 +256,12 @@ Puoi impostare una scadenza facoltativa e aggiornare lo stato da **Da avviare**
 a **In corso** o **Completata**. L’elenco filtra le commesse per stato e segnala
 quelle ancora aperte oltre la scadenza.
 
+In **Attività** puoi pianificare il lavoro della commessa con titolo,
+descrizione e scadenza facoltative. Una voce può essere **Da fare**, **In
+corso** o **Completata**. La lista mostra l’avanzamento e segnala le
+attività aperte oltre la scadenza. **Riapri** riporta una voce completata
+a **Da fare**.
+
 Il riepilogo mostra budget, totale lordo delle fatture collegate, incassi
 registrati e residuo delle rate. Gli storni applicati tramite note di credito
 riducono il residuo e sono indicati separatamente dagli incassi.
@@ -383,7 +389,7 @@ apps/
       azienda/         dati dell'azienda per le lettere (indirizzo, PEC, IBAN)
       solleciti/       bozze, PDF della lettera, invio email/PEC, storico
       cassa/           previsione di cassa a settimane e scadenzario
-      commesse/        commesse, fatture collegate, ore, spese e bozze di contratto
+      commesse/        commesse, attività, fatture, ore, spese e bozze di contratto
       preventivi/      preventivi PDF e conversione in commessa
       personale/       anagrafica, assenze, presenze e preparazione paghe
     test/              test end-to-end + fattura XML di esempio
@@ -496,6 +502,8 @@ conferma la disponibilità della casella. Campi e validazioni sono negli
 | PATCH | `/commesse/:id` | Modifica nome, budget, ricavo netto previsto, stato e scadenza |
 | GET | `/commesse/:id/fatture` | Fatture collegate e disponibili |
 | PATCH | `/commesse/:id/fatture/:fatturaId` | Collega o scollega la fattura |
+| GET/POST | `/commesse/:id/attivita` | Elenca e crea le attività della commessa |
+| PATCH/DELETE | `/commesse/:id/attivita/:attivitaId` | Aggiorna o rimuove un’attività |
 | GET/POST | `/commesse/:id/costi` | Elenco e registrazione di ore e spese |
 | DELETE | `/commesse/:id/costi/:costoId` | Elimina una voce di costo |
 | GET/POST | `/commesse/:commessaId/contratti` | Elenca e crea le bozze della commessa |

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { CostiCommessa } from './CostiCommessa';
+import { AttivitaCommessa } from './AttivitaCommessa';
 import { Button, Empty, ErrorBox, Field, Money, PageHeader, Select } from '../ui';
 
 const etichetteStato: Record<StatoCommessa, string> = {
@@ -198,6 +199,7 @@ export function CommessaDettaglio() {
           </section>
         </>
       )}
+      <AttivitaCommessa key={'attivita-' + commessa.id} commessaId={commessa.id} />
       <CostiCommessa key={commessa.id} commessaId={commessa.id} ricavoNettoCents={commessa.ricavoNettoCents} />
     </>
   );

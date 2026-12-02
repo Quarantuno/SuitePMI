@@ -24,6 +24,6 @@ export default async function setup() {
 
   const db = new Client({ connectionString: ADMIN_URL });
   await db.connect();
-  await db.query('truncate sessioni, codici_email, attivita_team, inviti_team, contratti_lavoro, presenze, prospetti_paghe, contratti, preventivi, assenze, personale, costi_commessa, commesse, solleciti, pagamenti, scadenze, fatture, controparti, membri, utenti, aziende cascade');
+  await db.query('truncate attivita_commessa, sessioni, codici_email, attivita_team, inviti_team, contratti_lavoro, presenze, prospetti_paghe, contratti, preventivi, assenze, personale, costi_commessa, commesse, solleciti, pagamenti, scadenze, fatture, controparti, membri, utenti, aziende cascade');
   await db.end();
 }

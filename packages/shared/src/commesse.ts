@@ -76,3 +76,20 @@ export interface CostoCommessa {
   tariffaOrariaCents: number | null;
   operatore: string | null;
 }
+
+export const statiAttivitaCommessa = ['da_fare', 'in_corso', 'completata'] as const;
+export type StatoAttivitaCommessa = (typeof statiAttivitaCommessa)[number];
+
+export const attivitaCommessaSchema = z.object({
+  titolo: z.string().trim().min(1).max(160),
+  descrizione: z.string().trim().min(1).max(2000).nullable().optional(),
+  scadenza: isoDate.refine((data) => data >= '0001-01-01', 'Indica una data valida').nullable().optional(),
+  stato: z.enum(statiAttivitaCommessa),
+}).strict();
+
+export const aggiornaAttivitaCommessaSchema = attivitaCommessaSchema.partial()
+  .refine((input) => Object.keys(input).length > 0, 'Indica almeno un campo da aggiornare');
+
+export type AttivitaCommessaInput = z.infer<typeof attivitaCommessaSchema>;
+export type AggiornaAttivitaCommessaInput = z.infer<typeof aggiornaAttivitaCommessaSchema>;
+export type AttivitaCommessa = Required<AttivitaCommessaInput> & { id: string };

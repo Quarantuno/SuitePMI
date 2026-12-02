@@ -1,4 +1,4 @@
-import { ruoliAzienda, ruoliOperativi, tipiAttivitaTeam, statiCommessa, statiPreventivo, tipiAssenza, type VocePreventivo } from '@suite/shared';
+import { ruoliAzienda, ruoliOperativi, tipiAttivitaTeam, statiAttivitaCommessa, statiCommessa, statiPreventivo, tipiAssenza, type VocePreventivo } from '@suite/shared';
 import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
@@ -293,6 +293,25 @@ export const preventivi = pgTable(
     check('preventivi_validita_coerente', sql`${t.validoFino} >= ${t.data}`),
     check('preventivi_ricontatto_coerente', sql`${t.ricontattaIl} >= ${t.data}`),
     check('preventivi_nota_ricontatto_lunghezza', sql`char_length(${t.notaRicontatto}) BETWEEN 1 AND 1000`),
+  ],
+);
+
+export const attivitaCommessa = pgTable(
+  'attivita_commessa',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    aziendaId: aziendaId(),
+    commessaId: uuid('commessa_id').notNull().references(() => commesse.id, { onDelete: 'cascade' }),
+    titolo: text('titolo').notNull(),
+    descrizione: text('descrizione'),
+    scadenza: date('scadenza', { mode: 'string' }),
+    stato: text('stato', { enum: statiAttivitaCommessa }).notNull(),
+  },
+  (t) => [
+    index('attivita_commessa_azienda_commessa_idx').on(t.aziendaId, t.commessaId),
+    check('attivita_commessa_stato_valido', sql`${t.stato} IN ('da_fare', 'in_corso', 'completata')`),
+    check('attivita_commessa_titolo_valido', sql`char_length(${t.titolo}) BETWEEN 1 AND 160`),
+    check('attivita_commessa_descrizione_valida', sql`char_length(${t.descrizione}) BETWEEN 1 AND 2000`),
   ],
 );
 

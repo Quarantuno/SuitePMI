@@ -1,8 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AggiornaCommessaInput, Commessa, CommessaInput, CostoCommessa, CostoCommessaInput, FatturaCommessa } from '@suite/shared';
-import { and, asc, desc, eq, isNull, ne, notInArray, or } from 'drizzle-orm';
+import type {
+  AggiornaAttivitaCommessaInput, AggiornaCommessaInput, AttivitaCommessa, AttivitaCommessaInput, Commessa,
+  CommessaInput, CostoCommessa, CostoCommessaInput, FatturaCommessa,
+} from '@suite/shared';
+import { and, asc, desc, eq, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../db/db.service';
-import { commesse, controparti, costiCommessa, fatture } from '../db/schema';
+import { attivitaCommessa, commesse, controparti, costiCommessa, fatture } from '../db/schema';
 
 const datiCommessa = {
   id: commesse.id,
@@ -13,6 +16,18 @@ const datiCommessa = {
   scadenza: commesse.scadenza,
   cliente: { id: controparti.id, denominazione: controparti.denominazione },
 };
+
+const datiAttivita = {
+  id: attivitaCommessa.id,
+  titolo: attivitaCommessa.titolo,
+  descrizione: attivitaCommessa.descrizione,
+  stato: attivitaCommessa.stato,
+  scadenza: attivitaCommessa.scadenza,
+};
+
+function attivitaDellaCommessa(commessaId: string, id: string) {
+  return and(eq(attivitaCommessa.commessaId, commessaId), eq(attivitaCommessa.id, id));
+}
 
 const fatturaAttiva = and(eq(fatture.direzione, 'attiva'), notInArray(fatture.tipoDocumento, ['TD04', 'TD08']));
 
@@ -102,10 +117,49 @@ export class CommesseService {
     });
   }
 
+  attivita(aziendaId: string, commessaId: string): Promise<AttivitaCommessa[]> {
+    return this.db.withTenant(aziendaId, async (tx) => {
+      await this.verificaCommessa(tx, commessaId);
+      return tx.select(datiAttivita).from(attivitaCommessa)
+        .where(eq(attivitaCommessa.commessaId, commessaId))
+        .orderBy(sql`${attivitaCommessa.stato} = 'completata'`, asc(attivitaCommessa.scadenza),
+          asc(attivitaCommessa.titolo), asc(attivitaCommessa.id));
+    });
+  }
+
+  creaAttivita(aziendaId: string, commessaId: string, input: AttivitaCommessaInput): Promise<AttivitaCommessa> {
+    return this.db.withTenant(aziendaId, async (tx) => {
+      await this.verificaCommessa(tx, commessaId);
+      const [creata] = await tx.insert(attivitaCommessa).values({ ...input, aziendaId, commessaId }).returning(datiAttivita);
+      return creata!;
+    });
+  }
+
+  aggiornaAttivita(aziendaId: string, commessaId: string, id: string, input: AggiornaAttivitaCommessaInput): Promise<AttivitaCommessa> {
+    return this.db.withTenant(aziendaId, async (tx) => {
+      const [aggiornata] = await tx.update(attivitaCommessa).set(input).where(attivitaDellaCommessa(commessaId, id))
+        .returning(datiAttivita);
+      if (!aggiornata) throw new NotFoundException('Attività non trovata');
+      return aggiornata;
+    });
+  }
+
+  eliminaAttivita(aziendaId: string, commessaId: string, id: string): Promise<void> {
+    return this.db.withTenant(aziendaId, async (tx) => {
+      const [rimossa] = await tx.delete(attivitaCommessa).where(attivitaDellaCommessa(commessaId, id))
+        .returning({ id: attivitaCommessa.id });
+      if (!rimossa) throw new NotFoundException('Attività non trovata');
+    });
+  }
+
+  private async verificaCommessa(tx: Tx, commessaId: string): Promise<void> {
+    const [commessa] = await tx.select({ id: commesse.id }).from(commesse).where(eq(commesse.id, commessaId));
+    if (!commessa) throw new NotFoundException('Commessa non trovata');
+  }
+
   costi(aziendaId: string, commessaId: string): Promise<CostoCommessa[]> {
     return this.db.withTenant(aziendaId, async (tx) => {
-      const commessa = await tx.query.commesse.findFirst({ where: eq(commesse.id, commessaId) });
-      if (!commessa) throw new NotFoundException('Commessa non trovata');
+      await this.verificaCommessa(tx, commessaId);
 
       return tx.select({
         id: costiCommessa.id,
@@ -124,8 +178,7 @@ export class CommesseService {
 
   aggiungiCosto(aziendaId: string, commessaId: string, input: CostoCommessaInput): Promise<{ id: string }> {
     return this.db.withTenant(aziendaId, async (tx) => {
-      const commessa = await tx.query.commesse.findFirst({ where: eq(commesse.id, commessaId) });
-      if (!commessa) throw new NotFoundException('Commessa non trovata');
+      await this.verificaCommessa(tx, commessaId);
 
       const costoCents = input.tipo === 'lavoro' && input.tariffaOrariaCents !== undefined
         ? Math.round(input.minuti * input.tariffaOrariaCents / 60)
