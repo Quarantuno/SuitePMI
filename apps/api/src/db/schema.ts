@@ -83,6 +83,7 @@ export const membri = pgTable(
       .notNull()
       .references(() => utenti.id, { onDelete: 'cascade' }),
     ruolo: text('ruolo', { enum: ruoliAzienda }).notNull().default('membro'),
+    accessoId: uuid('accesso_id').notNull().defaultRandom(),
     createdAt: createdAt(),
   },
   (t) => [

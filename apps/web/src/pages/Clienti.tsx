@@ -27,7 +27,7 @@ export function Clienti() {
     queryFn: () => api<Controparte[]>(`/controparti${cerca ? `?q=${encodeURIComponent(cerca)}` : ''}`),
   });
   const crea = useMutation({
-    mutationFn: () => api<Controparte>('/controparti', { body: pulisci(form) }),
+    mutationFn: () => api<Controparte>('/controparti', { body: pulisci(gestioneSolleciti ? form : { ...form, email: '', pec: '' }) }),
     onSuccess: () => {
       setForm(vuoto);
       setAperto(false);
@@ -75,8 +75,10 @@ export function Clienti() {
               <option value="fornitore">Fornitore</option>
               <option value="entrambi">Cliente e fornitore</option>
             </Select>
-            <Field label="Email" type="email" value={form.email} onChange={set('email')} error={fieldError(crea.error, 'email')} />
-            <Field label="PEC" type="email" value={form.pec} onChange={set('pec')} hint="Serve per solleciti e diffide" error={fieldError(crea.error, 'pec')} />
+            {gestioneSolleciti && <>
+              <Field label="Email" type="email" value={form.email} onChange={set('email')} error={fieldError(crea.error, 'email')} />
+              <Field label="PEC" type="email" value={form.pec} onChange={set('pec')} hint="Serve per solleciti e diffide" error={fieldError(crea.error, 'pec')} />
+            </>}
             <Field label="Telefono" value={form.telefono} onChange={set('telefono')} />
           </div>
           {crea.error && !fieldError(crea.error, 'partitaIva') && !fieldError(crea.error, 'denominazione') && (
@@ -121,7 +123,7 @@ export function Clienti() {
                   <td>{etichettaTipo[c.tipo]}</td>
                   <td className="num">{c.partitaIva ?? <span className="muted">consumatore</span>}</td>
                   <td className="small">
-                    <RecapitoPec cliente={c} />
+                    {gestioneSolleciti ? <RecapitoPec cliente={c} /> : c.pec && <div>PEC: {c.pec}</div>}
                     {c.email && <div>{c.email}</div>}
                     {c.telefono && <div>{c.telefono}</div>}
                   </td>

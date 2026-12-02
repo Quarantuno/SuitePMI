@@ -26,6 +26,7 @@ export interface JwtPayload {
   sub: string;
   aid: string;
   sid: string;
+  mid: string;
 }
 
 const IS_PUBLIC = 'isPublic';
@@ -61,11 +62,11 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Sessione scaduta o non valida');
     }
 
-    if (!payload.sid) throw new UnauthorizedException('Accedi di nuovo per aggiornare la sessione');
+    if (!payload.sid || !payload.mid) throw new UnauthorizedException('Accedi di nuovo per aggiornare la sessione');
     const [membro] = await this.dbs.db.select({ ruolo: membri.ruolo }).from(membri)
       .innerJoin(sessioni, eq(sessioni.utenteId, membri.utenteId))
       .where(and(eq(membri.utenteId, payload.sub), eq(membri.aziendaId, payload.aid),
-        eq(sessioni.id, payload.sid), gt(sessioni.scadeIl, sql`now()`)));
+        eq(membri.accessoId, payload.mid), eq(sessioni.id, payload.sid), gt(sessioni.scadeIl, sql`now()`)));
     if (!membro) throw new UnauthorizedException('Sessione scaduta o accesso revocato');
 
     const permesso = this.reflector.getAllAndOverride<Permesso>(PERMESSO, [

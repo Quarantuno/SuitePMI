@@ -67,7 +67,7 @@ export class CommesseService {
     });
   }
 
-  documenti(aziendaId: string, id: string): Promise<{ collegate: FatturaCommessa[]; disponibili: FatturaCommessa[] }> {
+  documenti(aziendaId: string, id: string, includiDisponibili: boolean): Promise<{ collegate: FatturaCommessa[]; disponibili: FatturaCommessa[] }> {
     return this.db.withTenant(aziendaId, async (tx) => {
       const commessa = await tx.query.commesse.findFirst({ where: eq(commesse.id, id) });
       if (!commessa) throw new NotFoundException('Commessa non trovata');
@@ -77,7 +77,7 @@ export class CommesseService {
         where: and(
           fatturaAttiva,
           eq(fatture.controparteId, commessa.clienteId),
-          or(eq(fatture.commessaId, id), isNull(fatture.commessaId)),
+          includiDisponibili ? or(eq(fatture.commessaId, id), isNull(fatture.commessaId)) : eq(fatture.commessaId, id),
         ),
         orderBy: [desc(fatture.dataEmissione), asc(fatture.id)],
         with: {

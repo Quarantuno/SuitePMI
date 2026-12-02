@@ -80,7 +80,9 @@ Il codice si usa una volta e scade dopo 15 minuti. Se hai già richiesto un
 codice ancora valido, usa quello ricevuto. Al primo accesso dopo l’aggiornamento
 alla verifica email, inserisci la password abituale e completa la conferma
 quando l’app la richiede. Le sessioni durano al massimo 24 ore e **Esci**
-revoca la sessione corrente sul server.
+revoca la sessione corrente sul server. Dopo la migrazione che lega i token
+all’accesso aziendale dovrai accedere di nuovo. Se un membro viene rimosso e
+poi invitato di nuovo, i vecchi token per quell’azienda restano revocati.
 
 ## Configurare il team
 
@@ -95,7 +97,7 @@ sostituisce quello precedente.
 | --- | --- |
 | **Titolare / Amministratore** | Tutte le aree, gestione del team e impostazioni aziendali. |
 | **HR** | Personale, ferie e permessi, presenze, contratti di lavoro e preparazione paghe. |
-| **Sales** | Clienti e fornitori, preventivi, commesse e contratti commerciali. Le commesse includono i relativi importi e le fatture collegate. |
+| **Sales** | Clienti e fornitori, preventivi, commesse e contratti commerciali. Le commesse includono le fatture già collegate. Email, PEC e solleciti dei clienti sono gestiti da chi accede a Finanza. |
 | **IT** | Rubrica degli account aziendali in sola lettura. |
 | **Amministrazione** | Clienti e fornitori, fatture, incassi, solleciti e cassa. |
 
@@ -250,7 +252,8 @@ solo le note commerciali dell’offerta.
 
 Dalla voce **Commesse**, crea una commessa scegliendo un cliente esistente e
 inserendo il budget lordo in euro. Nel dettaglio puoi collegare o scollegare le
-fatture attive di quel cliente. Ogni fattura può appartenere a una sola commessa.
+fatture attive di quel cliente se il tuo ruolo accede anche a Finanza. Ogni
+fattura può appartenere a una sola commessa. Sales vede le fatture già collegate.
 
 Puoi impostare una scadenza facoltativa e aggiornare lo stato da **Da avviare**
 a **In corso** o **Completata**. L’elenco filtra le commesse per stato e segnala

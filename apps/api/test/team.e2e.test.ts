@@ -77,6 +77,15 @@ it('applica i ruoli ai moduli, aggiorna gli accessi dei token in uso e isola i t
   expect(sales).toBeDefined();
   const cliente = await http.post('/api/controparti').set(auth(sales!)).send({ denominazione: 'Cliente Commerciale' }).expect(201);
   await http.patch('/api/controparti/' + cliente.body.id).set(auth(sales!)).send({ sollecitiAutomatici: false }).expect(403);
+  const clientePath = '/api/controparti/' + cliente.body.id;
+  const recapiti = { email: 'cliente-commerciale@example.test', pec: 'cliente-commerciale@pec.example.test' };
+  await http.patch(clientePath).set(auth(titolare)).send(recapiti).expect(200);
+  await http.patch(clientePath).set(auth(sales!)).send({ telefono: '0612345' }).expect(200);
+  await http.patch(clientePath).set(auth(sales!)).send({ email: 'contatto@example.test' }).expect(403);
+  await http.patch(clientePath).set(auth(sales!)).send({ pec: 'contatto@pec.example.test' }).expect(403);
+  await http.post('/api/controparti').set(auth(sales!)).send({ denominazione: 'Altra azienda', ...recapiti }).expect(403);
+  const { body: controparte } = await http.get(clientePath).set(auth(titolare)).expect(200);
+  expect(controparte).toMatchObject({ ...recapiti, telefono: '0612345' });
   const path = '/api/team/membri/' + sales!.utente.id;
   await http.patch(path).set(auth(estraneo)).send({ ruolo: 'it' }).expect(404);
   await http.patch(path).set(auth(titolare)).send({ ruolo: 'admin' }).expect(400);
@@ -112,6 +121,12 @@ it('applica i ruoli ai moduli, aggiorna gli accessi dei token in uso e isola i t
   await http.get('/api/team/membri').set(auth(estraneo)).expect(200, [{
     id: estraneo.utente.id, nome: estraneo.utente.nome, email: estraneo.utente.email, ruolo: 'titolare',
   }]);
+  const nuovoInvito = await invita(titolare, sales!.utente.email, 'sales');
+  const { body: nuovoAccesso } = await http.post('/api/auth/invito')
+    .send({ codice: nuovoInvito.codice, email: nuovoInvito.email, password }).expect(201);
+  expect(nuovoAccesso.utente.id).toBe(sales!.utente.id);
+  await http.get('/api/commesse').set(auth(nuovoAccesso)).expect(200);
+  await http.get('/api/auth/me').set(auth(sales!)).expect(401);
 });
 
 it('usa un invito monouso destinato a un’email e consente di cambiare azienda con un account esistente', async () => {

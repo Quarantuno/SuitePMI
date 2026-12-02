@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import {
   aggiornaAttivitaCommessaSchema,
   aggiornaCommessaSchema,
@@ -6,6 +6,7 @@ import {
   collegamentoCommessaSchema,
   commessaSchema,
   costoCommessaSchema,
+  puoAccedere,
   type AggiornaAttivitaCommessaInput,
   type AggiornaCommessaInput,
   type AttivitaCommessaInput,
@@ -44,7 +45,7 @@ export class CommesseController {
 
   @Get(':id/fatture')
   fatture(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.service.documenti(user.aziendaId, id);
+    return this.service.documenti(user.aziendaId, id, puoAccedere(user.ruolo, 'finanza'));
   }
 
   @Get(':id/attivita')
@@ -113,6 +114,9 @@ export class CommesseController {
     @Param('commessaId', ParseUUIDPipe) commessaId: string,
     @Body(new ZodPipe(collegamentoCommessaSchema)) input: CollegamentoCommessaInput,
   ) {
+    if (!puoAccedere(user.ruolo, 'finanza')) {
+      throw new ForbiddenException('Il collegamento delle fatture richiede l’accesso a Finanza');
+    }
     return this.service.collega(user.aziendaId, id, commessaId, input.collegata);
   }
 }

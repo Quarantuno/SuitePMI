@@ -313,6 +313,9 @@ describe('note di credito', () => {
     const col = await http.post(`/api/fatture/${res.body.fattura.id}/collega`).set(auth(a)).send({ fatturaId: fattura.id }).expect(200);
     expect(col.body.fattura.applicatoCents).toBe(94_000);
     expect(col.body.avvisi.join(' ')).toMatch(/supera il residuo della fattura di 2060,00 €/);
+    const conferma = await http.post(`/api/fatture/${res.body.fattura.id}/collega`)
+      .set(auth(a)).send({ fatturaId: fattura.id }).expect(200);
+    expect(conferma.body.fattura.applicatoCents).toBe(94_000);
 
     const c: CreditiScadutiResponse = (await http.get('/api/incassi/crediti-scaduti?alla=2026-04-15').set(auth(a)).expect(200)).body;
     expect(c.righe.filter((r) => r.numeroFattura === '2026/0042')).toEqual([]);

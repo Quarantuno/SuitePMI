@@ -1,0 +1,1 @@
+ALTER TABLE "membri" ADD COLUMN "accesso_id" uuid DEFAULT gen_random_uuid() NOT NULL;

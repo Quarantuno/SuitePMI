@@ -21,7 +21,7 @@ export class ContropartiController {
 
   @Post()
   create(@CurrentUser() user: SessionUser, @Body(new ZodPipe(controparteSchema)) body: ControparteInput) {
-    this.verificaSolleciti(user, body);
+    this.verificaRecapitiSolleciti(user, body);
     return this.service.create(user.aziendaId, body);
   }
 
@@ -31,7 +31,7 @@ export class ContropartiController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodPipe(controparteUpdateSchema)) body: Partial<ControparteInput>,
   ) {
-    this.verificaSolleciti(user, body);
+    this.verificaRecapitiSolleciti(user, body);
     return this.service.update(user.aziendaId, id, body);
   }
 
@@ -41,9 +41,10 @@ export class ContropartiController {
     return this.service.remove(user.aziendaId, id);
   }
 
-  private verificaSolleciti(user: SessionUser, body: Partial<ControparteInput>) {
-    if (body.sollecitiAutomatici !== undefined && !puoAccedere(user.ruolo, 'finanza')) {
-      throw new ForbiddenException('La gestione dei solleciti automatici richiede l’accesso a Finanza');
+  private verificaRecapitiSolleciti(user: SessionUser, body: Partial<ControparteInput>) {
+    const modificaSolleciti = body.sollecitiAutomatici !== undefined || body.email !== undefined || body.pec !== undefined;
+    if (modificaSolleciti && !puoAccedere(user.ruolo, 'finanza')) {
+      throw new ForbiddenException('La gestione dei recapiti email, PEC e dei solleciti richiede l’accesso a Finanza');
     }
   }
 }

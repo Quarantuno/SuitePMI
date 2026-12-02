@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatData, parseEuroToCents, statiCommessa, todayIso, type AggiornaCommessaInput, type Commessa, type CommessaInput, type Controparte, type FatturaCommessa, type StatoCommessa } from '@suite/shared';
+import { formatData, parseEuroToCents, puoAccedere, statiCommessa, todayIso, type AggiornaCommessaInput, type Commessa, type CommessaInput, type Controparte, type FatturaCommessa, type StatoCommessa } from '@suite/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../auth';
 import { CostiCommessa } from './CostiCommessa';
 import { AttivitaCommessa } from './AttivitaCommessa';
 import { Button, Empty, ErrorBox, Field, Money, PageHeader, Select } from '../ui';
@@ -111,6 +112,8 @@ export function Commesse() {
 
 export function CommessaDettaglio() {
   const { id } = useParams();
+  const { sessione } = useAuth();
+  const puoCollegareFatture = !!sessione && puoAccedere(sessione.ruolo, 'finanza');
   const cache = useQueryClient();
   const elenco = useQuery({ queryKey: ['commesse'], queryFn: () => api<Commessa[]>('/commesse') });
   const commessa = elenco.data?.find((item) => item.id === id);
@@ -168,7 +171,7 @@ export function CommessaDettaglio() {
           </section>
           <section className="card">
             <h2>Fatture collegate</h2>
-            {disponibili.length > 0 ? (
+            {puoCollegareFatture && (disponibili.length > 0 ? (
               <form className="inline-form" onSubmit={abbina}>
                 <Select label="Fattura da collegare" name="fatturaId" required defaultValue="">
                   <option value="" disabled>Seleziona una fattura</option>
@@ -176,11 +179,11 @@ export function CommessaDettaglio() {
                 </Select>
                 <Button disabled={collega.isPending}>Collega</Button>
               </form>
-            ) : <p className="muted">Nessuna fattura attiva disponibile per questo cliente.</p>}
+            ) : <p className="muted">Nessuna fattura attiva disponibile per questo cliente.</p>)}
             {collegate.length === 0 ? <Empty title="Nessuna fattura collegata" /> : (
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Fattura</th><th className="r">Totale</th><th className="r">Incassato</th><th className="r">Stornato</th><th className="r">Residuo</th><th>Azioni</th></tr></thead>
+                  <thead><tr><th>Fattura</th><th className="r">Totale</th><th className="r">Incassato</th><th className="r">Stornato</th><th className="r">Residuo</th>{puoCollegareFatture && <th>Azioni</th>}</tr></thead>
                   <tbody>
                     {collegate.map((f) => (
                       <tr key={f.id}>
@@ -189,7 +192,7 @@ export function CommessaDettaglio() {
                         <td className="r"><Money cents={f.incassatoCents} /></td>
                         <td className="r"><Money cents={f.stornatoCents} /></td>
                         <td className="r"><Money cents={f.residuoCents} /></td>
-                        <td><Button variant="ghost" disabled={collega.isPending} onClick={() => collega.mutate({ fatturaId: f.id, collegata: false })}>Scollega</Button></td>
+                        {puoCollegareFatture && <td><Button variant="ghost" disabled={collega.isPending} onClick={() => collega.mutate({ fatturaId: f.id, collegata: false })}>Scollega</Button></td>}
                       </tr>
                     ))}
                   </tbody>

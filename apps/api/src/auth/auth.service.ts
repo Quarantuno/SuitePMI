@@ -27,7 +27,7 @@ export class AuthService {
   async register(input: RegisterInput): Promise<AuthResponse> {
     const passwordHash = await hash(input.password);
     try {
-      const { utente, azienda } = await this.dbs.db.transaction(async (tx) => {
+      const { utente, azienda, accessoId } = await this.dbs.db.transaction(async (tx) => {
         await this.verificaEmail.consuma(tx, input.email, input.codiceEmail);
         const [utente] = await tx
           .insert(utenti)
@@ -37,10 +37,11 @@ export class AuthService {
           .insert(aziende)
           .values({ ragioneSociale: input.ragioneSociale, partitaIva: input.partitaIva })
           .returning();
-        await tx.insert(membri).values({ aziendaId: azienda!.id, utenteId: utente!.id, ruolo: 'titolare' });
-        return { utente: utente!, azienda: azienda! };
+        const [membro] = await tx.insert(membri).values({ aziendaId: azienda!.id, utenteId: utente!.id, ruolo: 'titolare' })
+          .returning({ accessoId: membri.accessoId });
+        return { utente: utente!, azienda: azienda!, accessoId: membro!.accessoId };
       });
-      return this.session(utente, azienda, 'titolare');
+      return this.session(utente, azienda, 'titolare', accessoId);
     } catch (err) {
       if (pgErrorCode(err) === UNIQUE_VIOLATION) {
         throw new ConflictException('Email già registrata');
@@ -64,7 +65,7 @@ export class AuthService {
     }
 
     const [membro] = await this.dbs.db
-      .select({ azienda: aziende, ruolo: membri.ruolo })
+      .select({ azienda: aziende, ruolo: membri.ruolo, accessoId: membri.accessoId })
       .from(membri)
       .innerJoin(aziende, eq(aziende.id, membri.aziendaId))
       .where(eq(membri.utenteId, utente.id))
@@ -72,7 +73,7 @@ export class AuthService {
       .limit(1);
     if (!membro) throw new UnauthorizedException("L'utente non appartiene a nessuna azienda");
 
-    return this.session(utente, membro.azienda, membro.ruolo);
+    return this.session(utente, membro.azienda, membro.ruolo, membro.accessoId);
   }
 
   async me(user: SessionUser): Promise<Omit<AuthResponse, 'token'>> {
@@ -87,12 +88,12 @@ export class AuthService {
   }
 
   async cambiaAzienda(user: SessionUser, aziendaId: string): Promise<AuthResponse> {
-    const [row] = await this.dbs.db.select({ utente: utenti, azienda: aziende, ruolo: membri.ruolo }).from(membri)
+    const [row] = await this.dbs.db.select({ utente: utenti, azienda: aziende, ruolo: membri.ruolo, accessoId: membri.accessoId }).from(membri)
       .innerJoin(utenti, eq(utenti.id, membri.utenteId))
       .innerJoin(aziende, eq(aziende.id, membri.aziendaId))
       .where(and(eq(membri.utenteId, user.utenteId), eq(membri.aziendaId, aziendaId)));
     if (!row) throw new NotFoundException('Azienda non trovata');
-    return this.session(row.utente, row.azienda, row.ruolo, user.sessionId);
+    return this.session(row.utente, row.azienda, row.ruolo, row.accessoId, user.sessionId);
   }
 
   async accettaInvito(input: AccettaInvitoInput): Promise<AuthResponse> {
@@ -131,15 +132,15 @@ export class AuthService {
         }
         const utenteId = utente!.id;
         await tx.insert(membri).values({ aziendaId: azienda.id, utenteId, ruolo: riscattato.ruolo }).onConflictDoNothing();
-        const [membro] = await tx.select({ ruolo: membri.ruolo }).from(membri)
+        const [membro] = await tx.select({ ruolo: membri.ruolo, accessoId: membri.accessoId }).from(membri)
           .where(and(eq(membri.aziendaId, azienda.id), eq(membri.utenteId, utenteId)));
         await tx.execute(sql`select set_config('app.azienda_id', ${azienda.id}, true)`);
         await registraAttivitaTeam(tx, utenteId, {
           aziendaId: azienda.id, tipo: 'invito_accettato', destinatarioEmail: input.email, ruoloNuovo: membro!.ruolo,
         });
-        return { utente: utente!, azienda, ruolo: membro!.ruolo };
+        return { utente: utente!, azienda, ruolo: membro!.ruolo, accessoId: membro!.accessoId };
       });
-      return this.session(dati.utente, dati.azienda, dati.ruolo);
+      return this.session(dati.utente, dati.azienda, dati.ruolo, dati.accessoId);
     } catch (err) {
       if (pgErrorCode(err) === UNIQUE_VIOLATION) throw new ConflictException('Email già registrata. Accetta l’invito con il tuo account.');
       throw err;
@@ -156,6 +157,7 @@ export class AuthService {
     utente: typeof utenti.$inferSelect,
     azienda: typeof aziende.$inferSelect,
     ruolo: RuoloAzienda,
+    accessoId: string,
     sessionId?: string,
   ): Promise<AuthResponse> {
     if (!sessionId) {
@@ -165,7 +167,7 @@ export class AuthService {
       }).returning({ id: sessioni.id });
       sessionId = nuova!.id;
     }
-    const payload: JwtPayload = { sub: utente.id, aid: azienda.id, sid: sessionId };
+    const payload: JwtPayload = { sub: utente.id, aid: azienda.id, sid: sessionId, mid: accessoId };
     return { token: await this.jwt.signAsync(payload), ...(await this.datiSessione(utente, azienda, ruolo)) };
   }
 

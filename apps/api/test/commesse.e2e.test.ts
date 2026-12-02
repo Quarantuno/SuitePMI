@@ -51,6 +51,11 @@ it('collega fatture, distingue incassi e storni e registra i costi della commess
   const altraCommessa = await crea(altroCliente);
   const stessaControparte = await crea(fattura.controparte.id);
   const rotta = '/api/commesse/' + commessa + '/fatture';
+  const email = 'sales-fatture-commessa@example.test';
+  const { body: invito } = await http.post('/api/team/inviti').set(a).send({ email, ruolo: 'sales' }).expect(201);
+  const { body: sales } = await http.post('/api/auth/invito')
+    .send(await conCodiceEmail({ codice: invito.codice, email, nome: 'Sales', password: 'password-sicura-1' })).expect(201);
+  const documentiSales = () => http.get(rotta).set(auth(sales)).expect(200);
   const collega = (id: string, collegata: boolean) => http.patch('/api/commesse/' + id + '/fatture/' + fattura.id)
     .set(a).send({ collegata });
 
@@ -67,6 +72,8 @@ it('collega fatture, distingue incassi e storni e registra i costi della commess
 
   const iniziale = await http.get(rotta).set(a).expect(200);
   expect(iniziale.body.disponibili).toMatchObject([{ id: fattura.id }]);
+  expect((await documentiSales()).body).toEqual({ collegate: [], disponibili: [] });
+  await http.patch(rotta + '/' + fattura.id).set(auth(sales)).send({ collegata: true }).expect(403);
   await collega(altraCommessa, true).expect(400);
   await collega(commessa, true).expect(204);
   await collega(commessa, true).expect(204);
@@ -86,6 +93,8 @@ it('collega fatture, distingue incassi e storni e registra i costi della commess
     residuoCents: 154_000,
   }]);
   expect(dopo.body.disponibili).toEqual([]);
+  expect((await documentiSales()).body).toEqual(dopo.body);
+  await http.patch(rotta + '/' + fattura.id).set(auth(sales)).send({ collegata: false }).expect(403);
   expect((await http.get('/api/commesse').set(b).expect(200)).body).toEqual([]);
   await http.get(rotta).set(b).expect(404);
 

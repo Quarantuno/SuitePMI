@@ -14,7 +14,7 @@ import {
   type ImportXmlResponse,
   type PagamentoInput,
 } from '@suite/shared';
-import { and, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { pgErrorCode, UNIQUE_VIOLATION } from '../common/pg-errors';
 import { ContropartiService } from '../controparti/controparti.service';
 import { DbService, type Tx } from '../db/db.service';
@@ -277,7 +277,9 @@ export class FattureService {
           sql`(${fatture.riferimentiNota} @> ${JSON.stringify([{ numero: fattura.numero, data: null }])}::jsonb
             OR ${fatture.riferimentiNota} @> ${JSON.stringify([{ numero: fattura.numero, data: fattura.dataEmissione }])}::jsonb)`,
         ),
-      );
+      )
+      .orderBy(asc(fatture.createdAt), asc(fatture.id))
+      .for('update');
     const avvisi: string[] = [];
     for (const nota of note) {
       const esito = await this.applicaNota(tx, aziendaId, nota, fattura);
@@ -296,7 +298,8 @@ export class FattureService {
   /** Abbina a mano una nota di credito a una fattura (o la sposta su un'altra). */
   async collegaNota(aziendaId: string, notaId: string, fatturaId: string): Promise<{ fattura: Fattura; avvisi: string[] }> {
     return this.dbs.withTenant(aziendaId, async (tx) => {
-      const [nota] = await tx.select().from(fatture).where(eq(fatture.id, notaId));
+      // Serializza la riassegnazione della stessa nota prima di cancellarne gli storni.
+      const [nota] = await tx.select().from(fatture).where(eq(fatture.id, notaId)).for('update');
       if (!nota) throw new NotFoundException('Nota di credito non trovata');
       if (nota.tipoDocumento !== 'TD04') throw new BadRequestException('Il documento non è una nota di credito');
       const [target] = await tx.select().from(fatture).where(eq(fatture.id, fatturaId));
